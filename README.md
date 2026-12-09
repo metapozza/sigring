@@ -80,6 +80,14 @@ Reproducing the hashes: `det/ref.txt` holds the reference hashes. `cargo run --r
 * Not tested: real embedded targets, a real zkVM, DABA-style baselines, live market feeds. Benchmarks are one noisy machine.
 * Competitors that could not be run: `signatory` (does not build against current torch), `pathsig` (needs CUDA).
 
+## Research
+
+`research/binomial-complexity/` uses sigring's exactness and overflow guard to compute k-binomial complexities of
+classical morphic words (Thue–Morse, Rudin–Shapiro, paperfolding, period-doubling, Fibonacci, Tribonacci). The
+computation reproduces the published theorems and yields verified data and conjectures for words where no values were
+found in the literature. Proofs of the method, data and an independent checker are included. That folder is
+MIT-licensed.
+
 ## Tests
 
 `cargo test --release`: sliding == recompute (i64, i128), Horner == naive (bit-identical), exact interval queries (including when the prefixes themselves overflowed `i64`), antipode is the group inverse, `|t_m| ≤ L1^m`, log-signature of a single segment, Witt-formula Lyndon counts.
@@ -93,4 +101,4 @@ Reproducing the hashes: `det/ref.txt` holds the reference hashes. `cargo run --r
 
 ## License
 
-Source-available under the [PolyForm Noncommercial License 1.0.0](https://github.com/metapozza/sigring/blob/main/LICENSE) — free for personal, research, educational and non-profit use; commercial use needs a licence. See [COMMERCIAL.md](https://github.com/metapozza/sigring/blob/main/COMMERCIAL.md) (includes a free 30-day evaluation permission). This is not an OSI-approved open-source licence.
+Source-available (except `research/`, which is MIT-licensed) under the [PolyForm Noncommercial License 1.0.0](https://github.com/metapozza/sigring/blob/main/LICENSE) — free for personal, research, educational and non-profit use; commercial use needs a licence. See [COMMERCIAL.md](https://github.com/metapozza/sigring/blob/main/COMMERCIAL.md) (includes a free 30-day evaluation permission). This is not an OSI-approved open-source licence.
