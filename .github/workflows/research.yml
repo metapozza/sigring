@@ -1,0 +1,22 @@
+name: research
+on:
+  push:
+    paths: ["research/**", "src/**", ".github/workflows/research.yml"]
+  pull_request:
+    paths: ["research/**", "src/**", ".github/workflows/research.yml"]
+jobs:
+  binomial-complexity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/binomial-complexity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: make test
+      - run: make small
+      - name: Committed data matches its checksums and the independent reference
+        run: make verify
