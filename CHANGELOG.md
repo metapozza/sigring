@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- bench/realdata: direct comparison with pySigLib 4.2.0 `SigStream` interval queries on real data (43-57% of queries wrong by more than 1e-6; 86-95% for intervals up to 1,000 events).
+
 ## 0.2.0
 - New: `CompactIntervalStore`: 128-bit checkpoints every k increments, 64-bit dense checkpoints (the i64 truncation of the i128 state), varint-coded increments; intervals certified at 64 bits are answered in i64. On 30M real BTC trades (d=2, N=4) it uses 13.7 bytes per event (64/64) or 8.0 (64/256), against 39.5 for `CheckpointPrefixStore<i128>`, with equal or lower median latency at 64/64. Python's `IntervalStore` is backed by it (the `bits` argument is gone; certification is at 128 bits and `interval()` raises on uncertified intervals).
 - Python: `WindowSig` readouts `logsig_expanded_exact`, `logsig_words_exact`, `logsig_brackets_exact` and `log_guard_ok()`; new `IntervalStore` (exact signatures of arbitrary intervals, backed by `CheckpointPrefixStore`, with `interval_guard_ok`). Example: `python/examples/interval_queries.py`.
