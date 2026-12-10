@@ -21,3 +21,20 @@ about eps * M^N buries the signal. sigring keeps the state in integers, so the s
 Below M = 1e4-1e5 the float libraries are fine on these cases; the failures grow with the size of the excursion
 relative to the signal. These are constructed cases that isolate the mechanism; the real-data study shows how often it
 occurs on market data. Exactness requires the 128-bit certificate (`interval_guard_ok`), which holds in every case here.
+
+## Consequences downstream (`consequences.py`, about 3 s, writes `consequences.json`)
+
+What the errors above do to the statistics and invariants built on signatures. Same data and same statistic for every
+engine; only the arithmetic differs.
+
+| Case | Float result | sigring |
+|---|---|---|
+| Sequential test on sliding-window level-4 features, 30 streams with no change in the law (only reversible spikes of 6e4), alarm at e-value 20 | **17/30 false alarms** (standard f64 sliding update) | 0/30 |
+| Signature MMD (level 4) between two samples of the same law, 4% out-and-back shocks of size M, 20 seeds | M = 1e5: median 251x the true value (iisignature), 106x (pySigLib); M = 1e6: 5.9e+10x and 1.1e+10x | exact |
+| 4-strand link word [w,[x,[y,z]]] (levels 1-3 exactly 0) inside an excursion of size M: sign of the level-4 coordinate recovered | M = 2e4: 14/20 / 14/20; M = 5e4: 1/20 / 3/20 (iisignature / pySigLib) | 20/20 at every M |
+| float32 log-signature on ordinary unit-step walks (pySigLib native float32), relative error | W = 1,200: 1.3e-05 (W = 100: 1.6e-06) | exact log rounded once to float32: 9.3e-09 |
+
+Notes. The sequential test uses overlapping windows, so it is not a formal e-process for either engine; the comparison
+is the false-alarm count on identical streams. In the MMD case 2 of the 20 seeds draw no shock and agree. The float32
+case has no spikes at all: the loss (two to three digits beyond float32 rounding) comes from the cancellations inside
+the log-signature.
