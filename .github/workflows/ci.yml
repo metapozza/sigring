@@ -29,6 +29,8 @@ jobs:
       - run: pip install python/dist/*.whl
       - name: Run the quant example
         run: cd /tmp && python "$GITHUB_WORKSPACE/python/examples/quant_ticks.py"
+      - name: Run the interval / exact-log example
+        run: cd /tmp && python "$GITHUB_WORKSPACE/python/examples/interval_queries.py"
   examples:
     runs-on: ubuntu-latest
     steps:

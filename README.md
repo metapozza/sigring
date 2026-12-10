@@ -60,7 +60,7 @@ These runs use Binance spot trades (6 pairs, one week), Binance BTC/ETH perpetua
 ## What it is (and is not)
 
 * **Is:** an exact integer formulation of the sliding signature update `S' = E(-old) ⊗ S ⊗ E(new)` on the factorial-cleared state `t_n = n!·S_n·K^n`, using a division-free Horner kernel; a rigorous guard; exact arbitrary-interval queries (`PrefixStore`, antipode instead of a float inverse); log-signatures (Lyndon words / Lyndon-bracket coordinates, log taken in f64 at readout).
-* **Unreleased (on `main`, not yet on crates.io):** an exact integer-first log-signature (`log_signature_expanded_exact`, certified by `log_guard_ok`), a memory-light `CheckpointPrefixStore`, a `Goldilocks` prime-field ring for ZK/FHE-style use, and a guard computed in exact integer arithmetic. See [CHANGELOG.md](https://github.com/metapozza/sigring/blob/main/CHANGELOG.md).
+* **New in 0.2.0:** an exact integer-first log-signature (`log_signature_expanded_exact`, certified by `log_guard_ok`), a memory-light `CheckpointPrefixStore`, a `Goldilocks` prime-field ring for ZK/FHE-style use, a guard computed in exact integer arithmetic, and Python access to all of these (`IntervalStore`, `*_exact` readouts). See [CHANGELOG.md](https://github.com/metapozza/sigring/blob/main/CHANGELOG.md).
 * **Is not:** a new signature algorithm. The Horner "fused multiply-exponentiate" form is Signatory's (Kidger & Lyons 2020); sliding-window aggregation in general is a known problem (Tangwongsan et al., SWAG). What is specific here is the exact integer ring formulation, the guard theorem, determinism, and no per-window recomputation. See [`docs/LITERATURE.md`](https://github.com/metapozza/sigring/blob/main/docs/LITERATURE.md).
 * **Is not** a differentiable / GPU / batch-training library. Use `pySigLib`, `signax`, `iisignature` or `pathsig` for that.
 
@@ -102,7 +102,7 @@ Reproducing the hashes: `det/ref.txt` holds the reference hashes. `cargo run --r
 
 ## Tests
 
-`cargo test --release`: sliding == recompute (i64, i128), Horner == naive (bit-identical), exact interval queries (including when the prefixes themselves overflowed `i64`), antipode is the group inverse, `|t_m| ≤ L1^m`, log-signature of a single segment, Witt-formula Lyndon counts. On `main` also (`tests/ext.rs`): the exact log returns exactly 0 on Lie-null coordinates and matches the f64 log on well-scaled data, the log certificate bound holds, `CheckpointPrefixStore` equals `PrefixStore` bit for bit, the Goldilocks ring matches i128, and the integer guard agrees with the old f64 guard.
+`cargo test --release`: sliding == recompute (i64, i128), Horner == naive (bit-identical), exact interval queries (including when the prefixes themselves overflowed `i64`), antipode is the group inverse, `|t_m| ≤ L1^m`, log-signature of a single segment, Witt-formula Lyndon counts. Since 0.2.0 also (`tests/ext.rs`): the exact log returns exactly 0 on Lie-null coordinates and matches the f64 log on well-scaled data, the log certificate bound holds, `CheckpointPrefixStore` equals `PrefixStore` bit for bit, the Goldilocks ring matches i128, and the integer guard agrees with the old f64 guard.
 
 ## Contact
 

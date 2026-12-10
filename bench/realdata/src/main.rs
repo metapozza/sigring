@@ -226,6 +226,18 @@ fn m7(name: &str, path: &str, n: usize, w: usize, max: usize, stride: usize) {
     println!("{{\"exp\":\"m7\",\"series\":\"{name}\",\"path\":\"{path}\",\"d\":{d},\"N\":{n},\"W\":{w},\"stride\":{stride},\"rows\":{rows},\"dim\":{dim},\"certified\":{cert}}}");
 }
 
+// ------------------------------------------------------------------ coverage of the certificate per ring width (no signature needed)
+fn cov(name: &str, path: &str, n: usize, w: usize, max: usize) {
+    let s = load_rows(name, max + 1); let (d, inc, _) = increments(&s, path, max); drop(s); let t = inc.len() / d;
+    let lims: [(&str, u128); 4] = [("i64", 1u128 << 63), ("goldilocks", (GOLDILOCKS_P as u128 + 1) / 2), ("bits68", 1u128 << 67), ("i128", 1u128 << 127)];
+    let mut cnt = [0u64; 4]; let mut wins = 0u64; let mut l1: i128 = 0;
+    for k in 0..t { for c in 0..d { l1 += (inc[k * d + c] as i128).abs(); if k >= w { l1 -= (inc[(k - w) * d + c] as i128).abs(); } }
+        if k + 1 < w { continue; } wins += 1;
+        for (i, (_, lim)) in lims.iter().enumerate() { if pow_below(l1, n, *lim) { cnt[i] += 1; } } }
+    let parts: Vec<String> = lims.iter().zip(cnt.iter()).map(|((nm, _), c)| format!("\"{nm}\":{c}")).collect();
+    println!("{{\"exp\":\"cov\",\"series\":\"{name}\",\"path\":\"{path}\",\"N\":{n},\"W\":{w},\"windows\":{wins},{}}}", parts.join(","));
+}
+
 fn main() {
     let a = args(); let p = |i: usize| a[i].clone(); let u = |i: usize| a[i].parse::<usize>().unwrap();
     match a[1].as_str() {
@@ -235,6 +247,7 @@ fn main() {
         "m3" => m3rust(&p(2), &p(3), u(4), u(5), u(6)),
         "m5" => m5(&p(2), &p(3), u(4), u(5), u(6)),
         "m6" => m6(&p(2), &p(3), u(4), u(5), u(6), u(7)),
+        "cov" => cov(&p(2), &p(3), u(4), u(5), u(6)),
         "m7" => m7(&p(2), &p(3), u(4), u(5), u(6), u(7)),
         _ => panic!(),
     }

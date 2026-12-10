@@ -36,6 +36,27 @@ The data are not redistributed here. The 44 Binance files were checked against t
 
 **Timings:** one core of an otherwise idle 2-core 2.3 GHz Xeon sandbox. The time per tick includes push, pop and reading the state. Treat absolute numbers as indicative (±25%).
 
+## Prototype: exact signature index inside DuckDB (`duckdb_index.py`, `results/duckdb_*`)
+
+`sig_exact(symbol, t0, t1)` is a SQL function backed by one sigring `IntervalStore` per symbol. It is compared with `sig_recompute(...)`, which fetches the trades of the range and recomputes them with pySigLib. Data: 18M Binance spot trades (3M per pair), path (price ticks, ms), N=4.
+
+| Query | sigring index | fetch + pySigLib |
+|---|---|---|
+| one signature per 1-minute bar (29,683 bars, avg 606 trades) | 15.0 µs per bar | 54.4 µs per bar |
+| 2,000 random ranges, 1 s to 1 day (median 2,605 trades, max 2.67M) | 15.1 µs per query | 4,231 µs per query |
+
+- **Accuracy:** recompute agrees with the exact index to 4e-15.
+- **Index cost:** 711 MB, built in 1.9 s. That is about 40 bytes per trade, more than the raw columns; it can be compressed.
+- **Limits:** this is a Python UDF prototype, not a native DuckDB extension. A single query pays about 0.5 ms of DuckDB call overhead (`DuckDB_exact_index.png`).
+
+## Rings tried (BTC spot (price, flow), d=3, N=4, W=256, mean ns per tick; `results/m2_rings.jsonl`)
+
+| i64 | i128 | Goldilocks (0.2.0 fast reduction) | Mersenne 2^61-1 | two-prime CRT (~124 bits) | f64 fused |
+|---|---|---|---|---|---|
+| 451 | 845 | 1,179 | 1,557 | 2,178 | 490 |
+
+The CRT ring was meant to give about 126 bits of headroom at i64 speed. It is exact but slower than i128 here, so it is not shipped; the code is in `rejected/crt_rings.rs`.
+
 ## Reproduce
 
 ```bash

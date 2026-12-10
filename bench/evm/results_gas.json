@@ -1,0 +1,3 @@
+{"tool": "forge 1.5.1 --isolate, solc 0.8.28 via-ir, optimizer 10000 runs", "note": "gas of one steady-state update transaction as reported per test (includes 21,000 intrinsic gas and about 5,000 of test-harness overhead, the same for every row)",
+ "twap_v2_style_update": 31722, "leadlag_vol_d2_N2_packed_push": 64931, "sig_d2_N3_packed_push": 98889, "sig_d2_N2_full_push": 81258, "sig_d2_N3_full_push": 145220,
+ "sig_d2_N3_full_push_and_checkpoint": 231320, "sig_d2_N4_full_push": 279092, "sig_d3_N3_full_push": 330805, "sig_d2_N3_interval_view": 112004}

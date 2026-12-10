@@ -95,12 +95,11 @@ pub struct CheckpointPrefixStore<T: Ring = i128> {
     ckpts: Vec<Vec<T>>,  // ckpts[c] = state of increments 0..c*k
     incs: Vec<i64>,      // flat raw increments
     l1cum: Vec<i128>,
-    scratch: std::cell::RefCell<SigRing<T>>,
 }
 impl<T: Ring> CheckpointPrefixStore<T> {
     pub fn new(d: usize, n: usize, k: usize) -> Self {
         let eng = SigRing::new(d, n);
-        Self { d, n, k: k.max(1), ckpts: vec![eng.t.clone()], incs: Vec::new(), l1cum: vec![0], scratch: std::cell::RefCell::new(SigRing::new(d, n)), eng }
+        Self { d, n, k: k.max(1), ckpts: vec![eng.t.clone()], incs: Vec::new(), l1cum: vec![0], eng }
     }
     pub fn len(&self) -> usize { self.l1cum.len() - 1 }
     pub fn push(&mut self, inc: &[i64]) {
@@ -114,7 +113,7 @@ impl<T: Ring> CheckpointPrefixStore<T> {
     /// Exact prefix state of increments 0..i.
     pub fn prefix(&self, i: usize) -> Vec<T> {
         let c = i / self.k;
-        let mut e = self.scratch.borrow_mut();
+        let mut e: SigRing<T> = SigRing::new(self.d, self.n);
         e.t.copy_from_slice(&self.ckpts[c]);
         let zero = vec![0i64; self.d];
         for s in c * self.k..i { e.ingest(&self.incs[s * self.d..(s + 1) * self.d], &zero); }
@@ -123,8 +122,7 @@ impl<T: Ring> CheckpointPrefixStore<T> {
     pub fn interval_state(&self, i: usize, j: usize) -> Vec<T> {
         // short interval: recompute directly from the raw increments (cheaper than two replays)
         if j - i <= self.k {
-            let mut e = self.scratch.borrow_mut();
-            for x in e.t.iter_mut() { *x = T::default(); }
+            let mut e: SigRing<T> = SigRing::new(self.d, self.n);
             let zero = vec![0i64; self.d];
             for s in i..j { e.ingest(&self.incs[s * self.d..(s + 1) * self.d], &zero); }
             return e.t.clone();
@@ -145,7 +143,7 @@ pub struct Goldilocks(pub u64);
 pub const GOLDILOCKS_P: u64 = 0xFFFF_FFFF_0000_0001;
 impl Ring for Goldilocks {
     #[inline(always)] fn add(self, o: Self) -> Self { let s = self.0 as u128 + o.0 as u128; Goldilocks(if s >= GOLDILOCKS_P as u128 { (s - GOLDILOCKS_P as u128) as u64 } else { s as u64 }) }
-    #[inline(always)] fn mul(self, o: Self) -> Self { Goldilocks(((self.0 as u128 * o.0 as u128) % GOLDILOCKS_P as u128) as u64) }
+    #[inline(always)] fn mul(self, o: Self) -> Self { Goldilocks(gl_reduce(self.0 as u128 * o.0 as u128)) }
     #[inline(always)] fn neg(self) -> Self { if self.0 == 0 { self } else { Goldilocks(GOLDILOCKS_P - self.0) } }
     fn from_i64(v: i64) -> Self { let r = (v as i128).rem_euclid(GOLDILOCKS_P as i128); Goldilocks(r as u64) }
     fn to_f64(self) -> f64 { if self.0 > GOLDILOCKS_P / 2 { -((GOLDILOCKS_P - self.0) as f64) } else { self.0 as f64 } }
@@ -153,7 +151,24 @@ impl Ring for Goldilocks {
     const BITS: u32 = 64;
     fn guard_limit() -> u128 { (GOLDILOCKS_P as u128 + 1) / 2 }
 }
+/// Reduce x < 2^128 modulo p = 2^64 - 2^32 + 1 using 2^64 = 2^32 - 1 and 2^96 = -1 (mod p); no division.
+#[inline(always)]
+fn gl_reduce(x: u128) -> u64 {
+    const EPS: u64 = 0xFFFF_FFFF; // 2^32 - 1 = 2^64 mod p
+    let lo = x as u64; let hi = (x >> 64) as u64;
+    let hi_hi = hi >> 32; let hi_lo = hi & EPS;
+    // t0 = lo - hi_hi (mod p)
+    let (mut t0, borrow) = lo.overflowing_sub(hi_hi);
+    if borrow { t0 = t0.wrapping_sub(EPS); }
+    // t1 = hi_lo * (2^32 - 1)
+    let t1 = hi_lo * EPS;
+    let (mut r, carry) = t0.overflowing_add(t1);
+    if carry { r = r.wrapping_add(EPS); }
+    if r >= GOLDILOCKS_P { r - GOLDILOCKS_P } else { r }
+}
+
 impl Goldilocks {
     /// Centred lift to a signed integer.
     pub fn lift(self) -> i128 { if self.0 > GOLDILOCKS_P / 2 { self.0 as i128 - GOLDILOCKS_P as i128 } else { self.0 as i128 } }
 }
+
