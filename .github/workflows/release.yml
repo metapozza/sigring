@@ -70,10 +70,30 @@ jobs:
           path: python/dist/*.whl
 
   sdist:
-    needs: verify
+    # The sdist depends on the crate from crates.io (python/Cargo.toml: sigring = "X.Y"), so on a tag it is built
+    # after publish-crate, once the new crate version is visible in the index. On a manual run nothing is published,
+    # so it is built against the checked-out crate only to check that it builds.
+    needs: [verify, publish-crate]
+    if: ${{ always() && needs.verify.result == 'success' && (needs.publish-crate.result == 'success' || needs.publish-crate.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Wait for the crate version in the crates.io index (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for i in $(seq 1 40); do
+            if curl -fsS "https://index.crates.io/si/gr/sigring" | grep -q "\"vers\":\"$v\""; then echo "sigring $v is in the index"; exit 0; fi
+            sleep 15
+          done
+          echo "sigring $v did not appear in the crates.io index"; exit 1
+      - name: Use the checked-out crate (manual runs only)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        working-directory: python
+        run: |
+          mkdir -p .cargo
+          printf '[patch.crates-io]\nsigring = { path = ".." }\n' > .cargo/config.toml
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: python
@@ -88,7 +108,7 @@ jobs:
     # Needs a GitHub environment named "release" (add required reviewers) and a crates.io Trusted Publisher
     # (owner metapozza, repo sigring, workflow release.yml, environment release).
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [verify, wheels, sdist]
+    needs: [verify, wheels]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -107,7 +127,7 @@ jobs:
     # Needs a GitHub environment named "pypi" (add required reviewers) and a PyPI Trusted Publisher
     # (owner metapozza, repo sigring, workflow release.yml, environment pypi).
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [publish-crate]
+    needs: [publish-crate, wheels, sdist]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -136,4 +156,9 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "sigring $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "sigring $GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "sigring $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
