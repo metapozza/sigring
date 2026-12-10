@@ -235,7 +235,34 @@ def fig_m8():
     note(fig, 'BTC spot trades, 500,000 events per point; d=2..6, N=2..4, W=256; channels from (price change, signed size, size, time, count, sign). Line: rolling median.')
     save(fig, 'M8_scaling_dimension')
 
+# ---------------------------------------------------------------- M7 decision impact
+def fig_m7():
+    r = load('results/m7_signal.jsonl')
+    if not r: return
+    r.sort(key=lambda x: ORDER.index(x['series']))
+    short = {'amzn_lobster_q': 'AMZN', 'btcusdt_perp_q': 'BTC perp', 'ethusdt_perp_q': 'ETH perp', 'xauusd_2024_q': 'Gold 2024', 'btcusdt_spot_t': 'BTC spot', 'ethusdt_spot_t': 'ETH spot'}
+    lab = [short.get(x['series'], x['series']) + '\n' + PATH[x['path']] for x in r]
+    pipes = [('zscore', 'global z-score'), ('rank', 'rank transform'), ('per_window_shape', 'per-window shape (scale-invariant)')]
+    shades = [0.35, 0.65, 1.0]
+    fig, axs = plt.subplots(1, 2, figsize=(13, 4.8))
+    x = np.arange(len(r)); bw = 0.26
+    for k, (p_, name) in enumerate(pipes):
+        v = [100 * (1 - z[p_]['trade_set_jaccard']) for z in r]
+        axs[0].bar(x + (k - 1) * bw, v, width=bw * 0.92, color=C['f64 fused'], alpha=shades[k], label=name)
+        dv = [z[p_]['ic_float_same_model'] - z[p_]['ic_exact'] for z in r]
+        axs[1].bar(x + (k - 1) * bw, dv, width=bw * 0.92, color=C['f64 fused'], alpha=shades[k], label=name)
+    axs[0].set_ylabel('% of trades that differ (1 - Jaccard)'); axs[0].set_title('Strong-signal trades taken with float vs exact features', loc='left', fontsize=10)
+    axs[1].axhline(0, color=AXIS, lw=1); axs[1].set_ylabel('IC with float features - IC with exact'); axs[1].set_title('Change in information coefficient, same model', loc='left', fontsize=10)
+    for ax in axs: ax.set_xticks(x, lab, fontsize=8)
+    for k, z in enumerate(r):
+        if z['series'] == 'xauusd_2024_q': axs[1].annotate(f"IC {z['per_window_shape']['ic_exact']:.3f} -> {z['per_window_shape']['ic_float_same_model']:.4f}", (k + bw, z['per_window_shape']['ic_float_same_model'] - z['per_window_shape']['ic_exact']), xytext=(k - 2.6, -0.040), fontsize=8, color=TXT2, arrowprops=dict(arrowstyle='-', color=AXIS))
+    axs[0].legend(fontsize=8, loc='upper left')
+    fig.suptitle('Float errors leave z-scored linear models untouched but change decisions with per-window or rank features', x=0.0, ha='left', fontweight='bold', color=TXT)
+    note(fig, 'Ridge on signature features (N=4, W=256) fitted on the first 60% with exact features, applied to exact and to f64-fused features on the last 40%. Target: price change over the next 200 events. '
+              'Strong signals: |prediction| above the 90th percentile.\nNo costs, overlapping horizons, tick-level bid-ask bounce included: this measures disagreement between pipelines, not tradable alpha.', y=-0.02)
+    fig.tight_layout(); save(fig, 'M7_decision_impact')
+
 if __name__ == '__main__':
-    for f in [fig_m1_heatmap, fig_m1_dist, fig_m1_trace, fig_m4_cov, fig_m3, fig_m6, fig_m5, fig_m2, fig_m8]:
+    for f in [fig_m1_heatmap, fig_m1_dist, fig_m1_trace, fig_m4_cov, fig_m3, fig_m6, fig_m5, fig_m2, fig_m8, fig_m7]:
         try: f()
         except Exception as e: print('FAILED', f.__name__, e)

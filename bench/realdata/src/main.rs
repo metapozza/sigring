@@ -208,6 +208,24 @@ fn m6(name: &str, path: &str, n: usize, w: usize, max: usize, nwin: usize) {
     println!("{{\"exp\":\"m6\",\"series\":\"{name}\",\"path\":\"{path}\",\"d\":{d},\"N\":{n},\"W\":{w},\"windows\":{cnt}}}");
 }
 
+
+// ------------------------------------------------------------------ M7: export exact vs float features for the signal-impact study
+fn m7(name: &str, path: &str, n: usize, w: usize, max: usize, stride: usize) {
+    let s = load_rows(name, max + 1); let (d, inc, _) = increments(&s, path, max); drop(s); let t = inc.len() / d;
+    let mut e: SigRing<i128> = SigRing::new(d, n); let mut f: SigRing<f64> = SigRing::new(d, n); let z = vec![0i64; d];
+    let dim = level_off(d, n)[n];
+    let mut out = std::io::BufWriter::new(std::fs::File::create(format!("results/m7_{name}_{path}_N{n}_W{w}.bin")).unwrap());
+    let mut level: i64 = 0; let mut rows = 0u64; let mut cert = 0u64;
+    for k in 0..t { let x = &inc[k * d..(k + 1) * d]; let o = if k >= w { &inc[(k - w) * d..(k - w + 1) * d] } else { &z[..] };
+        e.ingest(x, o); f.ingest(x, o); level += x[0];
+        if k + 1 >= w && k % stride == 0 {
+            let g = e.guard_ok() as u8 as f64; if g > 0.0 { cert += 1; }
+            let ex = e.signature(1.0); let fl = f.signature(1.0);
+            for v in [k as f64, level as f64, g].iter().chain(ex.iter()).chain(fl.iter()) { out.write_all(&v.to_le_bytes()).unwrap(); }
+            rows += 1; } }
+    println!("{{\"exp\":\"m7\",\"series\":\"{name}\",\"path\":\"{path}\",\"d\":{d},\"N\":{n},\"W\":{w},\"stride\":{stride},\"rows\":{rows},\"dim\":{dim},\"certified\":{cert}}}");
+}
+
 fn main() {
     let a = args(); let p = |i: usize| a[i].clone(); let u = |i: usize| a[i].parse::<usize>().unwrap();
     match a[1].as_str() {
@@ -217,6 +235,7 @@ fn main() {
         "m3" => m3rust(&p(2), &p(3), u(4), u(5), u(6)),
         "m5" => m5(&p(2), &p(3), u(4), u(5), u(6)),
         "m6" => m6(&p(2), &p(3), u(4), u(5), u(6), u(7)),
+        "m7" => m7(&p(2), &p(3), u(4), u(5), u(6), u(7)),
         _ => panic!(),
     }
 }

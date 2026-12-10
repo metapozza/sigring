@@ -50,6 +50,7 @@ These runs use Binance spot trades (6 pairs, one week), Binance BTC/ETH perpetua
 | float prefix + inverse for interval queries | wrong on 42-63% of random queries (83-99% for intervals up to 1,000 events); `CheckpointPrefixStore` exact in 6-31 µs |
 | pySigLib / iisignature log-signature | on BTC perpetual quotes, level-4 error above 1e-6 in a third of windows; exact integer log: 0 |
 | f64 recompute / two-stack | recompute 27-520x slower per tick; two-stack spikes up to 57 µs (p99.9) and up to 74x the memory |
+| does it change decisions? | not for global z-scored linear models; yes with per-window (scale-invariant) or rank features: up to 59% of strong-signal trades differ (gold) |
 | speed (honestly) | i64 costs 1.0-1.7x the f64 fused update, i128 1.2-4x |
 
 ![Float fused update: share of windows with error above 1e-6](https://raw.githubusercontent.com/metapozza/sigring/main/bench/realdata/figs/M1_float_failure_heatmap.png)
