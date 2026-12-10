@@ -10,3 +10,7 @@ bench/evm/lib/
 bench/evm/out/
 bench/evm/cache/
 bench/realdata/results/m7b_*.bin
+build/
+dist/
+sigring_report.*
+bench/realdata/*_mt.npy

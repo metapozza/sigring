@@ -1,7 +1,11 @@
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, IntoPyArray};
 use pyo3::prelude::*;
 use pyo3::exceptions::PyValueError;
-use sigring::{SigRing, LogSigPrep, CompactIntervalStore, IntervalState};
+use sigring::{SigRing, LogSigPrep, CompactIntervalStore, IntervalState, PrefixStore};
+
+/// FNV-1a 64-bit, used for cross-machine fingerprints of the window states.
+fn fnv(mut h: u64, bytes: &[u8]) -> u64 { for b in bytes { h ^= *b as u64; h = h.wrapping_mul(0x100000001b3); } h }
+const FNV0: u64 = 0xcbf29ce484222325;
 
 enum Eng { I64(SigRing<i64>), I128(SigRing<i128>) }
 
@@ -74,6 +78,35 @@ impl WindowSig {
     /// Certificate for the *_exact log readouts (stricter than guard_ok).
     fn log_guard_ok(&self) -> bool { match &self.eng { Eng::I64(e) => e.log_guard_ok(), Eng::I128(e) => e.log_guard_ok() } }
     fn full(&self) -> bool { self.filled == self.w }
+    /// Like push_batch, but also returns, per emitted row, the exactness certificates `guard_ok` and `log_guard_ok`.
+    #[pyo3(signature=(incs, readout="sig", stride=1))]
+    fn push_batch_checked<'py>(&mut self, py: Python<'py>, incs: PyReadonlyArray2<i64>, readout: &str, stride: usize)
+        -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<bool>>, Bound<'py, PyArray1<bool>>)> {
+        let kind = kind_of(readout)?; let a = incs.as_array(); if a.shape()[1] != self.d { return Err(PyValueError::new_err("bad width")); }
+        let stride = stride.max(1); let l = self.out_len(kind);
+        let (mut out, mut g, mut lg) = (Vec::new(), Vec::new(), Vec::new()); let (mut rows, mut cnt) = (0usize, 0usize);
+        let mut tmp = vec![0i64; self.d];
+        for r in a.rows() {
+            for (i, v) in r.iter().enumerate() { tmp[i] = *v; }
+            self.step(&tmp);
+            if self.filled == self.w { if cnt % stride == 0 { out.extend(self.readout(kind)); g.push(self.guard_ok()); lg.push(self.log_guard_ok()); rows += 1; } cnt += 1; }
+        }
+        let arr = numpy::ndarray::Array2::from_shape_vec((rows, l), out).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok((arr.into_pyarray(py), g.into_pyarray(py), lg.into_pyarray(py)))
+    }
+    /// Ingest a (T,d) int64 array and return a 64-bit FNV-1a fingerprint (hex) of every full-window integer state.
+    /// The same data and parameters give the same fingerprint on every machine, compiler and OS, and the same
+    /// fingerprint at bits=64 and bits=128 whenever every window is certified at 64 bits.
+    fn fingerprint(&mut self, incs: PyReadonlyArray2<i64>) -> PyResult<String> {
+        let a = incs.as_array(); if a.shape()[1] != self.d { return Err(PyValueError::new_err("bad width")); }
+        let mut tmp = vec![0i64; self.d]; let mut h = FNV0;
+        for r in a.rows() {
+            for (i, v) in r.iter().enumerate() { tmp[i] = *v; }
+            self.step(&tmp);
+            if self.filled == self.w { match &self.eng { Eng::I64(e) => for x in &e.t { h = fnv(h, &(*x as i128).to_le_bytes()) }, Eng::I128(e) => for x in &e.t { h = fnv(h, &x.to_le_bytes()) } } }
+        }
+        Ok(format!("{:016x}", h))
+    }
     /// Raw integer state as Python ints (for bit-exactness checks)
     fn state(&self) -> Vec<i128> { match &self.eng { Eng::I64(e) => e.t.iter().map(|&x| x as i128).collect(), Eng::I128(e) => e.t.clone() } }
 }
@@ -115,5 +148,81 @@ impl IntervalStore {
     fn memory_bytes(&self) -> usize { self.st.memory_bytes() }
 }
 
+/// BASELINE FOR COMPARISON ONLY: the same fused sliding update (push new, pop old through an inverse) in IEEE double.
+/// `kernel="horner"` is the same division-free kernel sigring uses; `kernel="naive"` is the textbook power/outer-product form.
+/// Both are mathematically identical; in floating point they are not, which is what the evaluation measures.
+#[pyclass(module = "sigring")]
+struct FusedF64 { e: SigRing<f64>, d: usize, w: usize, scale: f64, ring: Vec<i64>, head: usize, filled: usize, naive: bool }
+impl FusedF64 {
+    fn step(&mut self, inc: &[i64]) {
+        let d = self.d; let h = self.head;
+        let old: Vec<i64> = self.ring[h * d..(h + 1) * d].to_vec();
+        self.ring[h * d..(h + 1) * d].copy_from_slice(inc);
+        self.head = (h + 1) % self.w; if self.filled < self.w { self.filled += 1; }
+        if self.naive { self.e.ingest_naive(inc, &old) } else { self.e.ingest(inc, &old) }
+    }
+}
+#[pymethods]
+impl FusedF64 {
+    #[new]
+    #[pyo3(signature=(d, n, window, scale=1.0, kernel="horner"))]
+    fn new(d: usize, n: usize, window: usize, scale: f64, kernel: &str) -> PyResult<Self> {
+        let naive = match kernel { "horner" => false, "naive" => true, _ => return Err(PyValueError::new_err("kernel must be horner or naive")) };
+        Ok(Self { e: SigRing::new(d, n), d, w: window, scale, ring: vec![0; d * window], head: 0, filled: 0, naive })
+    }
+    /// Push a (T,d) int64 array; returns one row per `stride` full windows. readout: "sig" or "logsig_expanded".
+    #[pyo3(signature=(incs, readout="sig", stride=1))]
+    fn push_batch<'py>(&mut self, py: Python<'py>, incs: PyReadonlyArray2<i64>, readout: &str, stride: usize) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        let log = match readout { "sig" => false, "logsig_expanded" => true, _ => return Err(PyValueError::new_err("readout must be sig or logsig_expanded")) };
+        let a = incs.as_array(); if a.shape()[1] != self.d { return Err(PyValueError::new_err("bad width")); }
+        let stride = stride.max(1); let l = self.e.t.len();
+        let (mut out, mut rows, mut cnt) = (Vec::new(), 0usize, 0usize); let mut tmp = vec![0i64; self.d];
+        for r in a.rows() {
+            for (i, v) in r.iter().enumerate() { tmp[i] = *v; }
+            self.step(&tmp);
+            if self.filled == self.w { if cnt % stride == 0 { let s = self.e.signature(self.scale); out.extend(if log { sigring::tensor_log(self.d, self.e.n, &s) } else { s }); rows += 1; } cnt += 1; }
+        }
+        let arr = numpy::ndarray::Array2::from_shape_vec((rows, l), out).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(arr.into_pyarray(py))
+    }
+    fn ingest_batch(&mut self, incs: PyReadonlyArray2<i64>) -> PyResult<()> {
+        let a = incs.as_array(); let mut tmp = vec![0i64; self.d];
+        for r in a.rows() { for (i, v) in r.iter().enumerate() { tmp[i] = *v; } self.step(&tmp); } Ok(())
+    }
+    /// FNV-1a 64-bit fingerprint (hex) of the bit patterns of every full-window f64 state.
+    fn fingerprint(&mut self, incs: PyReadonlyArray2<i64>) -> PyResult<String> {
+        let a = incs.as_array(); if a.shape()[1] != self.d { return Err(PyValueError::new_err("bad width")); }
+        let mut tmp = vec![0i64; self.d]; let mut h = FNV0;
+        for r in a.rows() {
+            for (i, v) in r.iter().enumerate() { tmp[i] = *v; }
+            self.step(&tmp);
+            if self.filled == self.w { for x in &self.e.t { h = fnv(h, &x.to_bits().to_le_bytes()) } }
+        }
+        Ok(format!("{:016x}", h))
+    }
+}
+
+/// BASELINE FOR COMPARISON ONLY: interval queries from stored f64 prefix signatures and a float inverse
+/// (the approach of float prefix stores such as pySigLib's SigStream).
+#[pyclass(module = "sigring")]
+struct PrefixInverseF64 { st: PrefixStore<f64>, d: usize, scale: f64 }
+#[pymethods]
+impl PrefixInverseF64 {
+    #[new]
+    #[pyo3(signature=(d, n, scale=1.0))]
+    fn new(d: usize, n: usize, scale: f64) -> Self { Self { st: PrefixStore::new(d, n), d, scale } }
+    fn push_batch(&mut self, incs: PyReadonlyArray2<i64>) -> PyResult<()> {
+        let a = incs.as_array(); if a.shape()[1] != self.d { return Err(PyValueError::new_err("bad width")); }
+        let mut tmp = vec![0i64; self.d];
+        for r in a.rows() { for (i, v) in r.iter().enumerate() { tmp[i] = *v; } self.st.push(&tmp); } Ok(())
+    }
+    fn __len__(&self) -> usize { self.st.len() }
+    fn interval<'py>(&self, py: Python<'py>, i: usize, j: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        if !(i <= j && j <= self.st.len()) { return Err(PyValueError::new_err("need 0 <= i <= j <= len")); }
+        Ok(self.st.interval_signature(i, j, self.scale).into_pyarray(py))
+    }
+    fn memory_bytes(&self) -> usize { (self.st.len() + 1) * (self.st.interval_state(0, 0).len() * 8 + 16) }
+}
+
 #[pymodule]
-fn _sigring(m: &Bound<'_, PyModule>) -> PyResult<()> { m.add_class::<WindowSig>()?; m.add_class::<IntervalStore>()?; Ok(()) }
+fn _sigring(m: &Bound<'_, PyModule>) -> PyResult<()> { m.add_class::<WindowSig>()?; m.add_class::<IntervalStore>()?; m.add_class::<FusedF64>()?; m.add_class::<PrefixInverseF64>()?; Ok(()) }
