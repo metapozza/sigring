@@ -266,6 +266,7 @@ def render(r: dict, source: str) -> str:
           "(equal when every window is certified at 64 bits), "
           f"f64 Horner `{r['fingerprint_f64_horner']}`, f64 naive `{r['fingerprint_f64_naive']}`.",
           "",
+          "Measurements on the data and machine above; not a warranty of results elsewhere. "
           "Commercial use beyond a 30-day evaluation needs a licence: https://github.com/metapozza/sigring/blob/main/COMMERCIAL.md"]
     return "\n".join(L)
 

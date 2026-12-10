@@ -10,21 +10,18 @@
 
 ## What to evaluate
 
-Run `python -m sigring.eval` on your own data (see [docs/EVALUATE.md](docs/EVALUATE.md)). It reports, on your ticks, how often float pipelines are wrong, how many windows sigring proves exact, whether results are bit-identical, and the cost per tick. Bring the report to the licensing conversation: it shows what the licence is worth for your data.
+Run `python -m sigring.eval` on your own data (see [docs/EVALUATE.md](docs/EVALUATE.md)). It reports, on your ticks, how often float pipelines are wrong, how many windows sigring proves exact, whether results are bit-identical, and the cost per tick. The report gives both sides the same numbers to discuss.
 
-## Licence types
+## Commercial licences
 
-| Licence | For | Covers |
-|---|---|---|
-| Commercial | a company using sigring internally: research pipelines, trading, risk, surveillance, model validation | production use of the Rust crate and the Python package on the agreed scope |
-| OEM | a company shipping sigring inside a product or service sold to others: data vendors, analytics and database platforms | redistribution as part of that product |
+Commercial use is licensed by separate written agreement, case by case. Two situations are typical: use inside a company (research pipelines, trading, risk, surveillance, model validation), and redistribution inside a product or service sold to others (data vendors, analytics and database platforms). Scope, deliverables, fees and any support are defined only in the signed agreement.
 
-Either licence can add, by agreement:
+Contact: **metapozza@proton.me** (Matteo Pozza).
 
-- support and bug-fix priority;
-- builds for your targets with a recorded determinism fingerprint (`fingerprint` of `WindowSig`), so audit and replay can check the exact binary behaviour;
-- help with quantisation, ring choice and guard coverage on your data.
+## Notices
 
-Terms and fees are agreed case by case. Contact: **metapozza@proton.me** (Matteo Pozza).
+- This page and the README are information, not an offer, and create no obligation. Rights and obligations arise only from a signed licence agreement, or, for non-commercial use, from the [PolyForm Noncommercial License 1.0.0](LICENSE).
+- The software is provided as stated in the licence that applies to you, including its disclaimers. Benchmarks and evaluation reports are measurements on the stated data, settings and hardware; they are not warranties of results on other data.
+- Features mentioned as possible, planned or available on request are not commitments.
 
 Contributions: by submitting a contribution you grant the maintainer the right to license it under these and any other terms (including commercial licences).
