@@ -27,6 +27,16 @@
 pub trait Ring: Copy + Default + PartialEq {
     fn add(self, o: Self) -> Self; fn mul(self, o: Self) -> Self; fn neg(self) -> Self;
     fn from_i64(v: i64) -> Self; fn to_f64(self) -> f64; fn is_zero(self) -> bool; const BITS: u32;
+    /// Exclusive bound on |value| for which the centred lift is exact: 2^(BITS-1) for Z/2^BITS, (p+1)/2 for Z/p.
+    /// The guard certifies a state when L1^N < guard_limit(), computed in exact integer arithmetic.
+    fn guard_limit() -> u128 { if Self::BITS >= 129 { u128::MAX } else { 1u128 << (Self::BITS - 1) } }
+}
+/// Exact test `l^n < limit` in integers (no floating point). `l` must be >= 0.
+pub fn pow_below(l: i128, n: usize, limit: u128) -> bool {
+    if l < 0 { return false; }
+    let l = l as u128; let mut p: u128 = 1;
+    for _ in 0..n { p = match p.checked_mul(l) { Some(v) => v, None => return false }; if p >= limit { return false; } }
+    p < limit
 }
 macro_rules! impl_ring { ($t:ty, $u:ty) => { impl Ring for $t {
     #[inline(always)] fn add(self, o: Self) -> Self { self.wrapping_add(o) }
@@ -162,10 +172,7 @@ impl<T: Ring> SigRing<T> {
 impl<T: Ring> SigRing<T> {
     /// Rigorous sufficient condition: |t_m| <= L1^m for every level m (L1 = path length of the window), so if L1^N < 2^(BITS-1)
     /// the ring state equals the true integer state and `signature()` is valid.  Conservative (never a false 'safe').
-    pub fn guard_ok(&self) -> bool {
-        let l = self.l1 as f64; let lim = 2f64.powi(T::BITS as i32 - 1);
-        let mut p = 1.0f64; for _ in 0..self.n { p *= l; if p >= lim { return false; } } true
-    }
+    pub fn guard_ok(&self) -> bool { pow_below(self.l1, self.n, T::guard_limit()) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -385,6 +392,9 @@ pub fn state_antipode<T: Ring>(d: usize, n: usize, a: &[T]) -> Vec<T> {
 
 /// Stores the exact prefix states of a stream so that the signature of any increment interval `[i, j)` can be queried in
 /// O(N d^N-ish) with no recomputation and no float inverse.
+mod ext;
+pub use ext::*;
+
 pub struct PrefixStore<T: Ring = i128> {
     pub d: usize, pub n: usize,
     eng: SigRing<T>,
@@ -409,10 +419,7 @@ impl<T: Ring> PrefixStore<T> {
         state_concat(self.d, self.n, &state_antipode(self.d, self.n, &self.prefixes[i]), &self.prefixes[j])
     }
     /// Sufficient condition for the interval state to be exact (L1 of the interval to the N-th power < 2^(BITS-1)).
-    pub fn interval_guard_ok(&self, i: usize, j: usize) -> bool {
-        let l = (self.l1cum[j] - self.l1cum[i]) as f64; let lim = 2f64.powi(T::BITS as i32 - 1);
-        let mut p = 1.0f64; for _ in 0..self.n { p *= l; if p >= lim { return false; } } true
-    }
+    pub fn interval_guard_ok(&self, i: usize, j: usize) -> bool { pow_below(self.l1cum[j] - self.l1cum[i], self.n, T::guard_limit()) }
     /// Signature levels 1..=n in real units for increments `i..j`.
     pub fn interval_signature(&self, i: usize, j: usize, k_scale: f64) -> Vec<f64> {
         let mut e: SigRing<T> = SigRing::new(self.d, self.n);
