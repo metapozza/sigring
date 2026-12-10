@@ -16,7 +16,7 @@ Float signature pipelines silently return wrong features on real market data: th
 | 4 | **Exact interval queries** | Signature of any range [i, j) of a stored stream in 6-31 µs, from a store of 8-14 bytes per event. Float prefix + inverse is wrong on 42-63% of queries; pySigLib 4.2 SigStream on 43-57%. |
 | 5 | **O(1) per tick** | Cost does not depend on the window: 27-520x faster than recomputing each window. i64 costs 1.0-1.7x the f64 update that it replaces. |
 
-Benchmark figures are measurements on the stated data, settings and hardware, not guarantees of results on other data. Full study, code and every figure: [`bench/realdata/`](https://github.com/metapozza/sigring/blob/main/bench/realdata/README.md). Inputs are public and re-downloadable with one script.
+Benchmark figures are measurements on the stated data, settings and hardware, not guarantees of results on other data. Full study, code and every figure: [`bench/realdata/`](https://github.com/metapozza/sigring/blob/main/bench/realdata/README.md). The same cancellation also breaks plain one-shot signatures, without any sliding window: iisignature and pySigLib return values up to 1e18 for paths whose true signature is 0 ([`bench/forward/`](https://github.com/metapozza/sigring/blob/main/bench/forward/README.md)). Inputs are public and re-downloadable with one script.
 
 ## Test it on your data in 2 minutes
 
@@ -78,6 +78,7 @@ Rights and obligations arise only from a signed licence agreement; this README i
 | `python/` | Python package: `WindowSig`, `IntervalStore`, float baselines, `python -m sigring.eval` |
 | `tests/`, `examples/` | Exactness tests; runnable examples (`quant_gap`, `logsig`, `det_hash`) |
 | `bench/realdata/` | Real-data study (10 series, 198.8M events), `fetch_data.py`, figures |
+| `bench/forward/` | Float failures without a sliding window (out-and-back paths, expected signature, figure-8) |
 | `bench/sigbench/`, `bench/evm/` | Synthetic micro-benchmarks; Solidity accumulators with gas measurements |
 | `det/` | Independent C port and reference hashes for cross-platform determinism |
 | `paper/` | Technical note (PDF and LaTeX) |

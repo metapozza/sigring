@@ -1,0 +1,118 @@
+{
+ "versions": {
+  "iisignature": "0.24",
+  "pysiglib": "4.2.0"
+ },
+ "1_out_and_back_M1e+04": {
+  "true_signature_max_abs": 0,
+  "computed_max_abs": {
+   "iisignature": 89.255859375,
+   "pysiglib": 62.696266174316406,
+   "sigring": 0.0
+  },
+  "loop_detected_correctly_of_50": {
+   "iisignature": 50,
+   "pysiglib": 50,
+   "sigring": 50
+  }
+ },
+ "1_out_and_back_M1e+06": {
+  "true_signature_max_abs": 0,
+  "computed_max_abs": {
+   "iisignature": 15210446848.0,
+   "pysiglib": 8201087749.0,
+   "sigring": 0.0
+  },
+  "loop_detected_correctly_of_50": {
+   "iisignature": 50,
+   "pysiglib": 50,
+   "sigring": 50
+  }
+ },
+ "1_out_and_back_M1e+08": {
+  "true_signature_max_abs": 0,
+  "computed_max_abs": {
+   "iisignature": 1.544013392560259e+18,
+   "pysiglib": 2.0920586620224143e+18,
+   "sigring": 0.0
+  },
+  "loop_detected_correctly_of_50": {
+   "iisignature": 27,
+   "pysiglib": 30,
+   "sigring": 50
+  }
+ },
+ "2_expected_signature_M10003": {
+  "level4_relative_error": {
+   "iisignature": 0.014705681078361765,
+   "pysiglib": 0.010422581855696843,
+   "sigring": 0.0
+  }
+ },
+ "2_expected_signature_M50003": {
+  "level4_relative_error": {
+   "iisignature": 27.573374615293563,
+   "pysiglib": 12.222043678977274,
+   "sigring": 0.0
+  }
+ },
+ "2_expected_signature_M100003": {
+  "level4_relative_error": {
+   "iisignature": 213.4686868686869,
+   "pysiglib": 151.2339900469539,
+   "sigring": 0.0
+  }
+ },
+ "2_expected_signature_M500003": {
+  "level4_relative_error": {
+   "iisignature": 122379.37777777779,
+   "pysiglib": 62214.999053030304,
+   "sigring": 0.0
+  }
+ },
+ "3_small_step_recovery_M1e+04": {
+  "true_level3_max_abs": 57.166666666666664,
+  "f64_level3_error": 4.069010416429819e-05,
+  "sigring_level3_error": 0.0
+ },
+ "3_small_step_recovery_M1e+06": {
+  "true_level3_max_abs": 57.166666666666664,
+  "f64_level3_error": 57.166666666666664,
+  "sigring_level3_error": 0.0
+ },
+ "3_small_step_recovery_M1e+07": {
+  "true_level3_max_abs": 57.166666666666664,
+  "f64_level3_error": 65560.5,
+  "sigring_level3_error": 0.0
+ },
+ "4_figure8_M1e+05": {
+  "iisignature": {
+   "mean_test_accuracy": 1.0,
+   "min": 1.0
+  },
+  "sigring": {
+   "mean_test_accuracy": 1.0,
+   "min": 1.0
+  }
+ },
+ "4_figure8_M1e+06": {
+  "iisignature": {
+   "mean_test_accuracy": 0.9789999999999999,
+   "min": 0.945
+  },
+  "sigring": {
+   "mean_test_accuracy": 1.0,
+   "min": 1.0
+  }
+ },
+ "4_figure8_M1e+07": {
+  "iisignature": {
+   "mean_test_accuracy": 0.645,
+   "min": 0.565
+  },
+  "sigring": {
+   "mean_test_accuracy": 1.0,
+   "min": 1.0
+  }
+ }
+}
