@@ -21,7 +21,7 @@ Exact signatures of any interval of a stored stream (0.2.0):
 
 ```python
 from sigring import IntervalStore
-st = IntervalStore(d=2, n=4, checkpoint=64, scale=1.0, bits=128)
+st = IntervalStore(d=2, n=4, checkpoint=64, scale=1.0)
 st.push_batch(inc)                       # (T, d) int64 increments
 sig = st.interval(1000, 1500)            # levels 1..n of increments [1000, 1500)
 ok = st.interval_guard_ok(1000, 1500)    # rigorous exactness certificate

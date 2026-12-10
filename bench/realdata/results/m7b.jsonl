@@ -1,0 +1,7 @@
+{"exp":"m7b","series":"btcusdt_perp_q","path":"mt","d":2,"N":4,"W":256,"stride":50,"rows":199994,"dim":30,"log_certified":199994}
+{"exp":"m7b","series":"btcusdt_perp_q","path":"fl","d":3,"N":4,"W":256,"stride":50,"rows":199994,"dim":120,"log_certified":199994}
+{"exp":"m7b","series":"ethusdt_perp_q","path":"fl","d":3,"N":4,"W":256,"stride":50,"rows":199994,"dim":120,"log_certified":199994}
+{"exp":"m7b","series":"btcusdt_spot_t","path":"fl","d":3,"N":4,"W":256,"stride":50,"rows":199994,"dim":120,"log_certified":199994}
+{"exp":"m7b","series":"ethusdt_spot_t","path":"mt","d":2,"N":4,"W":256,"stride":50,"rows":199994,"dim":30,"log_certified":199994}
+{"exp":"m7b","series":"xauusd_2024_q","path":"mt","d":2,"N":4,"W":256,"stride":50,"rows":199994,"dim":30,"log_certified":199994}
+{"exp":"m7b","series":"amzn_lobster_q","path":"mt","d":2,"N":4,"W":256,"stride":50,"rows":3113,"dim":30,"log_certified":3113}

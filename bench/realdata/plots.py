@@ -277,7 +277,49 @@ def fig_duckdb():
               f"Recompute agrees with the exact index to {m['q1_max_rel_diff_recompute_vs_exact']:.0e}. Python UDF prototype, not a native extension.")
     save(fig, 'DuckDB_exact_index')
 
+# ---------------------------------------------------------------- oracle manipulation
+def fig_oracle():
+    if not os.path.exists('results/oracle_manipulation.json'): return
+    r = json.load(open('results/oracle_manipulation.json'))
+    fig, axs = plt.subplots(1, 2, figsize=(12, 4.6), sharey=True)
+    for ax, W in zip(axs, (150, 300)):
+        rows = [x for x in r['rows'] if x['W'] == W and x['m'] == 1]
+        dl = [100 * x['delta'] for x in rows]
+        for key, col, lab in [('twap_rel', C['sigring'], 'TWAP (price error)'), ('rv_rel', C['f64 fused'], 'realised variance (lead-lag accumulator)'), ('rv_clipped_rel', C['two-stack'], 'realised variance, clipped increments')]:
+            med = [100 * x[key][1] for x in rows]; lo = [100 * x[key][0] for x in rows]; hi = [100 * x[key][2] for x in rows]
+            ax.plot(dl, med, 'o-', color=col, lw=2, label=lab)
+        ax.set_xscale('log'); ax.set_yscale('log'); ax.set_xlabel('one-block price push by the attacker (%)')
+        ax.set_title(f'window {W} blocks ({W * 12 // 60} min)', loc='left', fontsize=10)
+    axs[0].set_ylabel('median oracle distortion (%)'); axs[0].legend(fontsize=8, loc='upper left')
+    fig.suptitle('A volatility accumulator is far easier to move than a TWAP; clipping caps but does not remove it', x=0.0, ha='left', fontweight='bold', color=TXT)
+    note(fig, f"Binance BTCUSDT trades, 7 days, last trade per 12 s block ({r['blocks']:,} blocks), every window position after a calibration day. Clip level: 99.9th percentile of day-1 block changes ({r['clip_ticks']:.0f} ticks). "
+              "Attack of 1 block shown; 3 and 10 blocks scale TWAP linearly and leave variance almost unchanged.", y=-0.02)
+    fig.tight_layout(); save(fig, 'Oracle_manipulation')
+
+# ---------------------------------------------------------------- M7b normalisations from the literature
+def fig_m7b():
+    r = load('results/m7b_norm.jsonl')
+    if not r: return
+    r.sort(key=lambda x: ORDER.index(x['series']))
+    short = {'amzn_lobster_q': 'AMZN', 'btcusdt_perp_q': 'BTC perp', 'ethusdt_perp_q': 'ETH perp', 'xauusd_2024_q': 'Gold 2024', 'btcusdt_spot_t': 'BTC spot', 'ethusdt_spot_t': 'ETH spot'}
+    rows = [short[x['series']] + ' ' + PATH[x['path']] for x in r]
+    pipes = [('raw_z', 'raw\nz-score'), ('logsig_z', 'log-sig\nz-score'), ('pathlen', 'path-length\nscaling'), ('logsig_pathlen', 'log-sig\npath-length'), ('tensor_norm', 'tensor norm.\n(Chevyrev-\nOberhauser)'), ('shape', 'per-window\nshape')]
+    cmap = LinearSegmentedColormap.from_list('o', ['#fdf3ec', '#f9b48c', '#f47230', '#8a3108'])
+    fig, axs = plt.subplots(1, 2, figsize=(13, 0.5 * len(rows) + 2.4), sharey=True)
+    for ax, model, title in [(axs[0], 'ridge', 'ridge regression'), (axs[1], 'gbm', 'gradient boosting')]:
+        M = np.array([[100 * x[p][model]['strong_trades_differ'] for p, _ in pipes] for x in r])
+        ax.imshow(M, cmap=cmap, vmin=0, vmax=80, aspect='auto')
+        for i in range(M.shape[0]):
+            for j in range(M.shape[1]):
+                ax.text(j, i, f'{M[i, j]:.0f}' if M[i, j] >= 1 else ('<1' if M[i, j] > 0 else '0'), ha='center', va='center', fontsize=8, color='white' if M[i, j] > 40 else TXT)
+        ax.set_xticks(range(len(pipes)), [l for _, l in pipes], fontsize=7.5); ax.grid(False); ax.set_title(title, loc='left', fontsize=10)
+    axs[0].set_yticks(range(len(rows)), rows, fontsize=8)
+    fig.suptitle('% of strong-signal trades that change when float features replace exact ones, by normalisation', x=0.0, ha='left', fontweight='bold', color=TXT)
+    note(fig, 'Model fitted on exact features (first 60%), applied to exact and to f64-fused features (last 40%); N=4, W=256, about 200,000 samples per series (AMZN 3,100). '
+              'Strong trades: |prediction| above the 90th percentile.\nTarget: price change over the next 200 events. Disagreement between pipelines, not tradable alpha.', y=-0.02)
+    fig.tight_layout(); save(fig, 'M7b_normalisations')
+
 if __name__ == '__main__':
-    for f in [fig_m1_heatmap, fig_m1_dist, fig_m1_trace, fig_m4_cov, fig_m3, fig_m6, fig_m5, fig_m2, fig_m8, fig_m7, fig_duckdb]:
+    for f in [fig_m1_heatmap, fig_m1_dist, fig_m1_trace, fig_m4_cov, fig_m3, fig_m6, fig_m5, fig_m2, fig_m8, fig_m7, fig_duckdb, fig_oracle, fig_m7b]:
         try: f()
         except Exception as e: print('FAILED', f.__name__, e)

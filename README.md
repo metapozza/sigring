@@ -50,7 +50,7 @@ These runs use Binance spot trades (6 pairs, one week), Binance BTC/ETH perpetua
 | float prefix + inverse for interval queries | wrong on 42-63% of random queries (83-99% for intervals up to 1,000 events); `CheckpointPrefixStore` exact in 6-31 µs |
 | pySigLib / iisignature log-signature | on BTC perpetual quotes, level-4 error above 1e-6 in a third of windows; exact integer log: 0 |
 | f64 recompute / two-stack | recompute 27-520x slower per tick; two-stack spikes up to 57 µs (p99.9) and up to 74x the memory |
-| does it change decisions? | not for global z-scored linear models; yes with per-window (scale-invariant) or rank features: up to 59% of strong-signal trades differ (gold) |
+| does it change decisions? | not with z-scored raw or log-signature features; yes with the normalisations used in the signature literature (path-length scaling, Chevyrev-Oberhauser tensor normalisation) on heavy-tailed series: 41-77% of strong-signal trades differ on gold and BTC spot flow |
 | speed (honestly) | i64 costs 1.0-1.7x the f64 fused update, i128 1.2-4x |
 
 ![Float fused update: share of windows with error above 1e-6](https://raw.githubusercontent.com/metapozza/sigring/main/bench/realdata/figs/M1_float_failure_heatmap.png)
@@ -60,7 +60,7 @@ These runs use Binance spot trades (6 pairs, one week), Binance BTC/ETH perpetua
 ## What it is (and is not)
 
 * **Is:** an exact integer formulation of the sliding signature update `S' = E(-old) ⊗ S ⊗ E(new)` on the factorial-cleared state `t_n = n!·S_n·K^n`, using a division-free Horner kernel; a rigorous guard; exact arbitrary-interval queries (`PrefixStore`, antipode instead of a float inverse); log-signatures (Lyndon words / Lyndon-bracket coordinates, log taken in f64 at readout).
-* **New in 0.2.0:** an exact integer-first log-signature (`log_signature_expanded_exact`, certified by `log_guard_ok`), a memory-light `CheckpointPrefixStore`, a `Goldilocks` prime-field ring for ZK/FHE-style use, a guard computed in exact integer arithmetic, and Python access to all of these (`IntervalStore`, `*_exact` readouts). See [CHANGELOG.md](https://github.com/metapozza/sigring/blob/main/CHANGELOG.md).
+* **New in 0.2.0:** an exact integer-first log-signature (`log_signature_expanded_exact`, certified by `log_guard_ok`), a memory-light `CheckpointPrefixStore` and a `CompactIntervalStore` (about 3x less memory than prefix states), a `Goldilocks` prime-field ring for ZK/FHE-style use, a guard computed in exact integer arithmetic, and Python access to all of these (`IntervalStore`, `*_exact` readouts). See [CHANGELOG.md](https://github.com/metapozza/sigring/blob/main/CHANGELOG.md).
 * **Is not:** a new signature algorithm. The Horner "fused multiply-exponentiate" form is Signatory's (Kidger & Lyons 2020); sliding-window aggregation in general is a known problem (Tangwongsan et al., SWAG). What is specific here is the exact integer ring formulation, the guard theorem, determinism, and no per-window recomputation. See [`docs/LITERATURE.md`](https://github.com/metapozza/sigring/blob/main/docs/LITERATURE.md).
 * **Is not** a differentiable / GPU / batch-training library. Use `pySigLib`, `signax`, `iisignature` or `pathsig` for that.
 

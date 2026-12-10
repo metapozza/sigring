@@ -1,7 +1,7 @@
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, IntoPyArray};
 use pyo3::prelude::*;
 use pyo3::exceptions::PyValueError;
-use sigring::{SigRing, LogSigPrep, CheckpointPrefixStore};
+use sigring::{SigRing, LogSigPrep, CompactIntervalStore, IntervalState};
 
 enum Eng { I64(SigRing<i64>), I128(SigRing<i128>) }
 
@@ -77,44 +77,42 @@ impl WindowSig {
     /// Raw integer state as Python ints (for bit-exactness checks)
     fn state(&self) -> Vec<i128> { match &self.eng { Eng::I64(e) => e.t.iter().map(|&x| x as i128).collect(), Eng::I128(e) => e.t.clone() } }
 }
-enum Store { I64(CheckpointPrefixStore<i64>), I128(CheckpointPrefixStore<i128>) }
-
 /// Exact signatures of arbitrary intervals [i, j) of a stored stream (antipode of prefix i times prefix j).
-/// Keeps one prefix state every `checkpoint` increments plus the raw increments.
+/// Backed by `CompactIntervalStore`: 128-bit checkpoints every `checkpoint` increments, varint-coded increments;
+/// intervals certified at 64 bits are answered in 64-bit arithmetic.
 #[pyclass(module = "sigring")]
-struct IntervalStore { st: Store, d: usize, n: usize, scale: f64 }
-impl IntervalStore {
-    fn state_sig(&self, t: Vec<f64>, n: usize) -> Vec<f64> {
-        let mut out = t; let mut off = 0usize; let mut sz = 1usize;
-        for m in 1..=n { sz *= self.d; let f: f64 = (1..=m).map(|i| i as f64).product(); let sc = 1.0 / (f * self.scale.powi(m as i32)); for v in out[off..off + sz].iter_mut() { *v *= sc; } off += sz; }
-        out
-    }
-}
+struct IntervalStore { st: CompactIntervalStore, d: usize, n: usize, scale: f64 }
 #[pymethods]
 impl IntervalStore {
     #[new]
-    #[pyo3(signature=(d, n, checkpoint=64, scale=1.0, bits=128))]
-    fn new(d: usize, n: usize, checkpoint: usize, scale: f64, bits: u32) -> PyResult<Self> {
-        let st = match bits { 64 => Store::I64(CheckpointPrefixStore::new(d, n, checkpoint)), 128 => Store::I128(CheckpointPrefixStore::new(d, n, checkpoint)), _ => return Err(PyValueError::new_err("bits must be 64 or 128")) };
-        Ok(Self { st, d, n, scale })
+    #[pyo3(signature=(d, n, checkpoint=64, scale=1.0))]
+    fn new(d: usize, n: usize, checkpoint: usize, scale: f64) -> PyResult<Self> {
+        if checkpoint == 0 { return Err(PyValueError::new_err("checkpoint must be >= 1")); }
+        Ok(Self { st: CompactIntervalStore::new(d, n, checkpoint, checkpoint), d, n, scale })
     }
     /// Append a (T,d) int64 array of increments.
     fn push_batch(&mut self, incs: PyReadonlyArray2<i64>) -> PyResult<()> {
         let a = incs.as_array(); if a.shape()[1] != self.d { return Err(PyValueError::new_err("bad width")); }
         let mut tmp = vec![0i64; self.d];
-        for r in a.rows() { for (i, v) in r.iter().enumerate() { tmp[i] = *v; } match &mut self.st { Store::I64(s) => s.push(&tmp), Store::I128(s) => s.push(&tmp) } }
+        for r in a.rows() { for (i, v) in r.iter().enumerate() { tmp[i] = *v; } self.st.push(&tmp); }
         Ok(())
     }
-    fn __len__(&self) -> usize { match &self.st { Store::I64(s) => s.len(), Store::I128(s) => s.len() } }
-    /// Signature levels 1..n (real units) of increments i..j.
+    fn __len__(&self) -> usize { self.st.len() }
+    /// Signature levels 1..n (real units) of increments i..j. Raises if the interval is not certified exact.
     fn interval<'py>(&self, py: Python<'py>, i: usize, j: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-        let len = self.__len__(); if !(i <= j && j <= len) { return Err(PyValueError::new_err("need 0 <= i <= j <= len")); }
-        let t: Vec<f64> = match &self.st { Store::I64(s) => s.interval_state(i, j).iter().map(|&x| x as f64).collect(), Store::I128(s) => s.interval_state(i, j).iter().map(|&x| x as f64).collect() };
-        Ok(self.state_sig(t, self.n).into_pyarray(py))
+        if !(i <= j && j <= self.st.len()) { return Err(PyValueError::new_err("need 0 <= i <= j <= len")); }
+        let mut t: Vec<f64> = match self.st.interval_state(i, j) {
+            IntervalState::I64(v) => v.iter().map(|&x| x as f64).collect(),
+            IntervalState::I128(v) => v.iter().map(|&x| x as f64).collect(),
+            IntervalState::Uncertified => return Err(PyValueError::new_err("interval not certified exact even at 128 bits (L1^n >= 2^127); split it or coarsen units")),
+        };
+        let mut off = 0usize; let mut sz = 1usize;
+        for m in 1..=self.n { sz *= self.d; let f: f64 = (1..=m).map(|i| i as f64).product(); let sc = 1.0 / (f * self.scale.powi(m as i32)); for v in t[off..off + sz].iter_mut() { *v *= sc; } off += sz; }
+        Ok(t.into_pyarray(py))
     }
-    /// Rigorous certificate that interval(i, j) is exact.
-    fn interval_guard_ok(&self, i: usize, j: usize) -> bool { match &self.st { Store::I64(s) => s.interval_guard_ok(i, j), Store::I128(s) => s.interval_guard_ok(i, j) } }
-    fn memory_bytes(&self) -> usize { match &self.st { Store::I64(s) => s.memory_bytes(), Store::I128(s) => s.memory_bytes() } }
+    /// Rigorous certificate that interval(i, j) is exact (128-bit bound).
+    fn interval_guard_ok(&self, i: usize, j: usize) -> bool { !matches!(self.st.interval_state(i, j), IntervalState::Uncertified) }
+    fn memory_bytes(&self) -> usize { self.st.memory_bytes() }
 }
 
 #[pymodule]

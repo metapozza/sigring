@@ -140,3 +140,26 @@ fn checkpoint_store_is_send_and_sync() {
     assert_send_sync::<CheckpointPrefixStore<i128>>();
     assert_send_sync::<PrefixStore<i128>>();
 }
+
+#[test]
+fn compact_store_matches_prefix_store() {
+    let (d, n) = (2usize, 4usize);
+    let mut s = 77u64;
+    let mut dense: PrefixStore<i128> = PrefixStore::new(d, n);
+    let mut c = CompactIntervalStore::new(d, n, 64, 1024);
+    for t in 0..30000 {
+        let v: Vec<i64> = vec![lcg(&mut s, 3), if t % 5000 == 4999 { 50_000_000 } else { 40 + lcg(&mut s, 30) }];
+        dense.push(&v); c.push(&v);
+    }
+    let (mut n64, mut n128) = (0, 0);
+    for _ in 0..2000 {
+        let i = (lcg(&mut s, 14999) + 14999) as usize; let len = 1 + (lcg(&mut s, 7000) + 7000) as usize; let j = (i + len).min(30000);
+        let ex = dense.interval_state(i, j);
+        match c.interval_state(i, j) {
+            IntervalState::I64(v) => { n64 += 1; assert!(dense.interval_guard_ok(i, j)); for (a, b) in v.iter().zip(ex.iter()) { assert_eq!(*a as i128, *b); } }
+            IntervalState::I128(v) => { n128 += 1; assert_eq!(v, ex); }
+            IntervalState::Uncertified => assert!(!dense.interval_guard_ok(i, j)),
+        }
+    }
+    assert!(n64 > 100 && n128 > 100, "both paths exercised: {n64} {n128}");
+}

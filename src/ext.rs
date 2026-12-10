@@ -172,3 +172,80 @@ impl Goldilocks {
     pub fn lift(self) -> i128 { if self.0 > GOLDILOCKS_P / 2 { self.0 as i128 - GOLDILOCKS_P as i128 } else { self.0 as i128 } }
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Compact interval store: dense 64-bit checkpoints, sparse 128-bit checkpoints, varint increments.
+// One i128 engine runs; its state truncated to i64 IS the state in Z/2^64 (truncation is a ring
+// homomorphism), so the dense checkpoints cost 8 bytes per word. An interval is answered in i64 when its
+// own guard certifies 64 bits, otherwise from the sparse i128 checkpoints.
+// ---------------------------------------------------------------------------------------------
+#[inline] fn zz(v: i64) -> u64 { ((v << 1) ^ (v >> 63)) as u64 }
+#[inline] fn unzz(u: u64) -> i64 { ((u >> 1) as i64) ^ -((u & 1) as i64) }
+fn put_varint(buf: &mut Vec<u8>, mut u: u64) { while u >= 0x80 { buf.push((u as u8) | 0x80); u >>= 7; } buf.push(u as u8); }
+#[inline] fn get_varint(buf: &[u8], pos: &mut usize) -> u64 { let mut u = 0u64; let mut s = 0; loop { let b = buf[*pos]; *pos += 1; u |= ((b & 0x7f) as u64) << s; if b < 0x80 { return u; } s += 7; } }
+
+/// Result of a compact interval query.
+#[derive(Debug, Clone, PartialEq)]
+pub enum IntervalState { I64(Vec<i64>), I128(Vec<i128>), Uncertified }
+
+pub struct CompactIntervalStore {
+    pub d: usize, pub n: usize, pub k64: usize, pub k128: usize,
+    eng: SigRing<i128>,
+    ck64: Vec<i64>, ck128: Vec<i128>,
+    l1ck: Vec<i128>, offs: Vec<u64>, bytes: Vec<u8>,
+    len: usize, l1: i128,
+}
+impl CompactIntervalStore {
+    /// `k64` must divide `k128`.
+    pub fn new(d: usize, n: usize, k64: usize, k128: usize) -> Self {
+        assert!(k64 >= 1 && k128 % k64 == 0);
+        let eng: SigRing<i128> = SigRing::new(d, n); let dim = eng.t.len();
+        Self { d, n, k64, k128, ck64: vec![0; dim], ck128: vec![0; dim], l1ck: vec![0], offs: vec![0], bytes: Vec::new(), len: 0, l1: 0, eng }
+    }
+    pub fn len(&self) -> usize { self.len }
+    pub fn push(&mut self, inc: &[i64]) {
+        let zero = vec![0i64; self.d];
+        self.eng.ingest(inc, &zero);
+        for &v in inc { put_varint(&mut self.bytes, zz(v)); self.l1 += (v as i128).abs(); }
+        self.len += 1;
+        if self.len % self.k64 == 0 {
+            self.ck64.extend(self.eng.t.iter().map(|&x| x as i64));
+            self.l1ck.push(self.l1); self.offs.push(self.bytes.len() as u64);
+        }
+        if self.len % self.k128 == 0 { self.ck128.extend_from_slice(&self.eng.t); }
+    }
+    /// Decode increments [a, b) (a must be a multiple of k64 or handled by caller) into `out`.
+    fn decode(&self, a: usize, b: usize, out: &mut Vec<i64>) {
+        out.clear(); let c = a / self.k64; let mut pos = self.offs[c] as usize;
+        for _ in c * self.k64..a { for _ in 0..self.d { get_varint(&self.bytes, &mut pos); } }
+        for _ in a..b { for _ in 0..self.d { out.push(unzz(get_varint(&self.bytes, &mut pos))); } }
+    }
+    fn l1_at(&self, i: usize) -> i128 {
+        let c = i / self.k64; let mut tmp = Vec::new(); self.decode(c * self.k64, i, &mut tmp);
+        self.l1ck[c] + tmp.iter().map(|&v| (v as i128).abs()).sum::<i128>()
+    }
+    fn prefix<T: Ring>(&self, i: usize, ck: &[T], k: usize, tmp: &mut Vec<i64>) -> Vec<T> {
+        let dim = self.eng.t.len(); let c = i / k;
+        let mut e: SigRing<T> = SigRing::new(self.d, self.n);
+        e.t.copy_from_slice(&ck[c * dim..(c + 1) * dim]);
+        self.decode(c * k, i, tmp); let zero = vec![0i64; self.d];
+        for x in tmp.chunks(self.d) { e.ingest(x, &zero); }
+        e.t
+    }
+    /// Exact state of increments [i, j), in the narrowest ring its certificate allows.
+    pub fn interval_state(&self, i: usize, j: usize) -> IntervalState {
+        assert!(i <= j && j <= self.len);
+        let l1 = self.l1_at(j) - self.l1_at(i);
+        let (d, n) = (self.d, self.n); let mut tmp = Vec::new();
+        if pow_below(l1, n, 1u128 << 63) {
+            if j - i <= self.k64 { let mut e: SigRing<i64> = SigRing::new(d, n); let z = vec![0i64; d]; self.decode(i, j, &mut tmp); for x in tmp.chunks(d) { e.ingest(x, &z); } return IntervalState::I64(e.t); }
+            let pi = self.prefix::<i64>(i, &self.ck64, self.k64, &mut tmp); let pj = self.prefix::<i64>(j, &self.ck64, self.k64, &mut tmp);
+            IntervalState::I64(state_concat(d, n, &state_antipode(d, n, &pi), &pj))
+        } else if pow_below(l1, n, 1u128 << 127) {
+            if j - i <= self.k128 { let mut e: SigRing<i128> = SigRing::new(d, n); let z = vec![0i64; d]; self.decode(i, j, &mut tmp); for x in tmp.chunks(d) { e.ingest(x, &z); } return IntervalState::I128(e.t); }
+            let pi = self.prefix::<i128>(i, &self.ck128, self.k128, &mut tmp); let pj = self.prefix::<i128>(j, &self.ck128, self.k128, &mut tmp);
+            IntervalState::I128(state_concat(d, n, &state_antipode(d, n, &pi), &pj))
+        } else { IntervalState::Uncertified }
+    }
+    pub fn memory_bytes(&self) -> usize { self.ck64.len() * 8 + self.ck128.len() * 16 + self.l1ck.len() * 16 + self.offs.len() * 8 + self.bytes.len() }
+}

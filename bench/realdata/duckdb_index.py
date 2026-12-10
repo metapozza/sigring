@@ -21,7 +21,7 @@ for s in SYMS:
     tick = np.gcd.reduce(price); p_ticks = price // tick
     x = np.stack([np.diff(p_ticks), np.diff(t_us // 1000)], axis=1).astype(np.int64)   # (price ticks, ms)
     ts[s] = t_us[1:]; inc[s] = x
-    t0 = time.perf_counter(); st = IntervalStore(d=D, n=NDEPTH, checkpoint=64, scale=1.0, bits=128); st.push_batch(x); t_build += time.perf_counter() - t0
+    t0 = time.perf_counter(); st = IntervalStore(d=D, n=NDEPTH, checkpoint=64, scale=1.0); st.push_batch(x); t_build += time.perf_counter() - t0
     store[s] = st
     frames.append(pa.table({'symbol': pa.array([s] * len(x)), 't_us': ts[s], 'dp': x[:, 0], 'dt_ms': x[:, 1]}))
 rows = sum(len(v) for v in inc.values())

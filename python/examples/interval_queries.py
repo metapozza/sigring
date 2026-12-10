@@ -13,7 +13,7 @@ T, D, N = 200_000, 2, 4
 inc = np.stack([rng.integers(-3, 4, T), rng.integers(50, 150, T)], axis=1).astype(np.int64)  # (price ticks, ms)
 inc[100_000, 1] = 23_400_000                                                                 # an overnight gap
 
-store = IntervalStore(d=D, n=N, checkpoint=64, scale=1.0, bits=128)
+store = IntervalStore(d=D, n=N, checkpoint=64, scale=1.0)
 store.push_batch(inc)
 print(f"stored {len(store):,} increments in {store.memory_bytes() / 1e6:.1f} MB")
 
