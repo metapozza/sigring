@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- bench/forward/consequences.py: false alarms of a sequential test on sliding-window features, signature MMD between samples of the same law, level-4 link invariants inside large excursions, float32 log-signatures on ordinary walks.
+
 ## 0.2.0
 
 - Evaluation kit: `python -m sigring.eval` compares sigring with float pipelines on the user's own data (CSV with exact decimal quantisation, `.npy`, or `--demo`) and prints one report with a verdict.

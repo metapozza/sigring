@@ -1,0 +1,116 @@
+{
+ "versions": {
+  "iisignature": "0.24",
+  "pysiglib": "4.2.0"
+ },
+ "5_sequential_test_on_null_streams": {
+  "streams": 30,
+  "false_alarms": {
+   "exact": 0,
+   "float_fused": 17
+  },
+  "note": "no change in the law; nominal level 5% for a test with independent increments"
+ },
+ "6_sig_mmd_same_law": {
+  "M=10003": {
+   "iisignature": {
+    "median_ratio_to_exact": 0.9999417066831942,
+    "max_ratio": 1.0012700171280404,
+    "runs_inflated_over_2x": "0/20"
+   },
+   "pysiglib": {
+    "median_ratio_to_exact": 0.9995440006902128,
+    "max_ratio": 1.001856551488788,
+    "runs_inflated_over_2x": "0/20"
+   }
+  },
+  "M=100003": {
+   "iisignature": {
+    "median_ratio_to_exact": 251.31087079313215,
+    "max_ratio": 1863.5329595881672,
+    "runs_inflated_over_2x": "18/20"
+   },
+   "pysiglib": {
+    "median_ratio_to_exact": 106.15484640186847,
+    "max_ratio": 751.2614880625481,
+    "runs_inflated_over_2x": "18/20"
+   }
+  },
+  "M=500003": {
+   "iisignature": {
+    "median_ratio_to_exact": 216000203.6257667,
+    "max_ratio": 1634964571.6030028,
+    "runs_inflated_over_2x": "18/20"
+   },
+   "pysiglib": {
+    "median_ratio_to_exact": 21737982.56182985,
+    "max_ratio": 164560309.44674882,
+    "runs_inflated_over_2x": "18/20"
+   }
+  },
+  "M=1000003": {
+   "iisignature": {
+    "median_ratio_to_exact": 59467604782.91647,
+    "max_ratio": 450140409767.82263,
+    "runs_inflated_over_2x": "18/20"
+   },
+   "pysiglib": {
+    "median_ratio_to_exact": 10713293872.33263,
+    "max_ratio": 81093790194.16148,
+    "runs_inflated_over_2x": "18/20"
+   }
+  }
+ },
+ "7_level4_link_invariant_under_conjugation": {
+  "true_value": "+-1/12 (levels 1-3 exactly 0)",
+  "correct": {
+   "M=1000": {
+    "iisignature": "20/20",
+    "pysiglib": "20/20",
+    "sigring": "20/20"
+   },
+   "M=10000": {
+    "iisignature": "20/20",
+    "pysiglib": "20/20",
+    "sigring": "20/20"
+   },
+   "M=20000": {
+    "iisignature": "14/20",
+    "pysiglib": "14/20",
+    "sigring": "20/20"
+   },
+   "M=50000": {
+    "iisignature": "1/20",
+    "pysiglib": "3/20",
+    "sigring": "20/20"
+   },
+   "M=100000": {
+    "iisignature": "1/20",
+    "pysiglib": "0/20",
+    "sigring": "20/20"
+   }
+  }
+ },
+ "8_float32_logsig_ordinary_walks": {
+  "W=100": {
+   "pysiglib_float64_rel_err": 3.047740919226772e-15,
+   "pysiglib_float32_rel_err": 1.6362434468449954e-06,
+   "exact_then_float32_rel_err": 1.4203502089839528e-09
+  },
+  "W=300": {
+   "pysiglib_float64_rel_err": 3.655855697490718e-14,
+   "pysiglib_float32_rel_err": 7.15575941519045e-06,
+   "exact_then_float32_rel_err": 2.1296903061068722e-09
+  },
+  "W=600": {
+   "pysiglib_float64_rel_err": 4.990283309487116e-15,
+   "pysiglib_float32_rel_err": 6.101318069242537e-06,
+   "exact_then_float32_rel_err": 3.837306961787759e-08
+  },
+  "W=1200": {
+   "pysiglib_float64_rel_err": 5.5054245626293714e-15,
+   "pysiglib_float32_rel_err": 1.2730806492557365e-05,
+   "exact_then_float32_rel_err": 9.28965350311651e-09
+  }
+ }
+}
