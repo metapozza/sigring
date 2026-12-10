@@ -1,7 +1,8 @@
 target/
 *.so
 __pycache__/
-bench/realdata/data/
+bench/realdata/data
 bench/realdata/det/*.bin
 bench/realdata/det/bin_*
 bench/realdata/det/*.wasm
+bench/realdata/results/m7_*.bin
