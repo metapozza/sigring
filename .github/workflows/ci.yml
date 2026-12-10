@@ -31,6 +31,10 @@ jobs:
         run: cd /tmp && python "$GITHUB_WORKSPACE/python/examples/quant_ticks.py"
       - name: Run the interval / exact-log example
         run: cd /tmp && python "$GITHUB_WORKSPACE/python/examples/interval_queries.py"
+      - name: Run the evaluation kit (demo) and check its invariants
+        run: |
+          cd /tmp && python -m sigring.eval --demo --max-events 40000 --queries 200 --json eval.json
+          python -c "import json; r=json.load(open('/tmp/eval.json')); assert r['certified_i128']==1.0 and r['windows_compared']>0 and r['interval_queries']>0, r; print('eval ok')"
   examples:
     runs-on: ubuntu-latest
     steps:

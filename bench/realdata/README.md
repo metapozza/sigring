@@ -12,7 +12,7 @@ These benchmarks compare sigring with the alternatives a quant would use today, 
 | Gold XAUUSD bid/ask ticks | 56,217,144 | all of 2024 | Dukascopy, via [Touhid-HZ/xauusd-tick-data-2024](https://github.com/Touhid-HZ/xauusd-tick-data-2024) |
 | AMZN 5-level book | 155,934 | 2012-06-21 | LOBSTER sample, via [ryaniamfs/HFT-in-a-Limit-Order-Book](https://github.com/ryaniamfs/HFT-in-a-Limit-Order-Book) |
 
-The data are not redistributed here. The 44 Binance files were checked against their official SHA-256 checksums.
+The data are not redistributed here. `fetch_data.py --all` downloads and converts all of them (Binance files checked against Binance's SHA-256 checksums). The converter is deterministic; the BTC perpetual file it produces was checked byte for byte against the one used here. `export_npy.py` turns a series into increments for `python -m sigring.eval --npy`.
 
 `src/bin/convert.rs` parses every price and quantity from its decimal string straight to an integer, with no floating point involved. Ticks and lots are the gcd of the values in each series. Each series gives two paths:
 
@@ -94,7 +94,7 @@ The CRT ring was meant to give about 126 bits of headroom at i64 speed. It is ex
 
 ```bash
 cargo build --release
-# convert (examples; files from data.binance.vision and the two GitHub repos above)
+python3 fetch_data.py --all     # downloads (checksums verified) and converts every series below; or convert by hand:
 ./target/release/convert trades btcusdt_spot_t BTCUSDT-trades-2026-1*.zip     # writes data/btcusdt_spot_t.{bin,json}
 ./target/release/convert bookticker btcusdt_perp_q BTCUSDT-bookTicker-2024-03-01.zip
 ./target/release/convert gold xauusd_2024_q data/tick/XAUUSD_2024_w*.csv.gz
@@ -117,7 +117,7 @@ python3 plots.py
 - Timings come from one sandbox. Determinism was checked on x86-64 and wasm32 here; the cross-architecture results for 0.1.2 are in `det/README.md`.
 - These are feature-computation benchmarks only. They make no claim about trading performance.
 
-## pySigLib 4.2 SigStream interval queries (added after 0.2.0)
+## pySigLib 4.2 SigStream interval queries
 
 `pysiglib_sigstream_check.py` compares pySigLib 4.2.0 `SigStream` (stored f64 prefix signatures and their inverses,
 interval = inverse prefix x prefix via Chen's identity) with sigring's exact `IntervalStore`, d=2, N=4, 2,000 random
