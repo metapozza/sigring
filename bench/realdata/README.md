@@ -116,3 +116,17 @@ python3 plots.py
 - Crypto spot covers a single week, and the perpetual quotes a single day.
 - Timings come from one sandbox. Determinism was checked on x86-64 and wasm32 here; the cross-architecture results for 0.1.2 are in `det/README.md`.
 - These are feature-computation benchmarks only. They make no claim about trading performance.
+
+## pySigLib 4.2 SigStream interval queries (added after 0.2.0)
+
+`pysiglib_sigstream_check.py` compares pySigLib 4.2.0 `SigStream` (stored f64 prefix signatures and their inverses,
+interval = inverse prefix x prefix via Chen's identity) with sigring's exact `IntervalStore`, d=2, N=4, 2,000 random
+intervals per series (log-uniform length), relative max-abs error per query. Results in `results/pysiglib_sigstream.jsonl`.
+
+| series | points | queries wrong > 1e-6 | same, intervals <= 1,000 events | worst relative error | median query (pySigLib / sigring) |
+|---|---|---|---|---|---|
+| BTCUSDT perp mid | 300,001 | 52.7% | 93.8% | 4.3e9 | 24.8 / 6.1 us |
+| XAUUSD 2024 mid | 300,001 | 57.1% | 95.3% | 1.5e9 | 25.4 / 11.9 us |
+| AMZN LOBSTER mid | 155,935 | 43.2% | 86.1% | 1.9e14 | 25.2 / 9.3 us |
+
+sigring memory for these stores: 2.2-4.4 MB; pySigLib keeps two dense f64 tensors per point (about 75-144 MB here).
