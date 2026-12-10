@@ -6,6 +6,7 @@
 - New: `Goldilocks` prime-field ring (p = 2^64 - 2^32 + 1); the existing kernel, `PrefixStore` and the exact log run in it unchanged.
 - Changed: `guard_ok` / `interval_guard_ok` are now computed in exact integer arithmetic against `Ring::guard_limit()` (default `2^(BITS-1)`, `(p+1)/2` for a prime field). Results agree with the previous f64 check on all tested inputs; `Ring` gains a provided method, so existing implementations still compile.
 - Tests: `tests/ext.rs` (6 tests).
+- Benchmarks: `bench/realdata/` (real-data moat benchmarks on 198.8M events: exactness vs f64 fused, certificate coverage, determinism across compilers/FMA/wasm32, interval queries, log-signature vs pySigLib and iisignature, latency and memory vs recompute and two-stack). Not part of the published crate.
 
 ## 0.1.2
 - Docs: new "For quant and systematic-trading use" README section (units, guard sizing table, checklist), contact block, absolute links so the crates.io page renders correctly.

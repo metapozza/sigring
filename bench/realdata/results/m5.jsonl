@@ -1,0 +1,4 @@
+{"exp":"m5","series":"btcusdt_perp_q","path":"mt","d":2,"N":4,"ticks":3000000,"queries":3000,"ckpt_bytes":118500496,"float_prefix_bytes":720000240}
+{"exp":"m5","series":"xauusd_2024_q","path":"mt","d":2,"N":4,"ticks":3000000,"queries":3000,"ckpt_bytes":118500496,"float_prefix_bytes":720000240}
+{"exp":"m5","series":"btcusdt_spot_t","path":"fl","d":3,"N":4,"ticks":3000000,"queries":3000,"ckpt_bytes":210001936,"float_prefix_bytes":2880000960}
+{"exp":"m5","series":"amzn_lobster_q","path":"mt","d":2,"N":4,"ticks":155934,"queries":3000,"ckpt_bytes":6159664,"float_prefix_bytes":37424400}
