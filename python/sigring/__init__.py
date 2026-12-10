@@ -1,3 +1,3 @@
-from ._sigring import WindowSig
+from ._sigring import WindowSig, IntervalStore
 
-__all__ = ["WindowSig"]
+__all__ = ["WindowSig", "IntervalStore"]

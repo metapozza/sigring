@@ -6,3 +6,6 @@ bench/realdata/det/*.bin
 bench/realdata/det/bin_*
 bench/realdata/det/*.wasm
 bench/realdata/results/m7_*.bin
+bench/evm/lib/
+bench/evm/out/
+bench/evm/cache/

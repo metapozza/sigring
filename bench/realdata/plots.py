@@ -262,7 +262,22 @@ def fig_m7():
               'Strong signals: |prediction| above the 90th percentile.\nNo costs, overlapping horizons, tick-level bid-ask bounce included: this measures disagreement between pipelines, not tradable alpha.', y=-0.02)
     fig.tight_layout(); save(fig, 'M7_decision_impact')
 
+# ---------------------------------------------------------------- DuckDB exact index prototype
+def fig_duckdb():
+    if not os.path.exists('results/duckdb_latency.csv'): return
+    d = pd.read_csv('results/duckdb_latency.csv'); m = load('results/duckdb_index.jsonl')[0]
+    fig, ax = plt.subplots(figsize=(10, 5))
+    for fn, col, lab in [('sig_recompute', C['recompute'], 'SQL UDF: fetch trades + pySigLib recompute'), ('sig_exact', C['sigring'], 'SQL UDF: sigring IntervalStore (exact)')]:
+        g = d[d.fn == fn]; ax.scatter(g.trades.clip(lower=1), g.us, s=10, color=col, alpha=0.7, lw=0, label=lab)
+    ax.set_xscale('log'); ax.set_yscale('log'); ax.set_xlabel('trades in the queried interval'); ax.set_ylabel('query latency in DuckDB (us)')
+    ax.set_title(f"Signature of any time range inside DuckDB: flat cost with the index ({m['rows'] / 1e6:.0f}M real trades, 6 pairs)", loc='left')
+    ax.legend(fontsize=8, loc='upper left', markerscale=2)
+    note(fig, f"Per-query latency including DuckDB call overhead, 300 random intervals (1 s to 1 day). Batch: 1-minute bars {m['q1_sig_exact_us_per_bar']} vs {m['q1_sig_recompute_us_per_bar']} us per bar; "
+              f"2,000 random ranges {m['q2_sig_exact_us_per_query']} vs {m['q2_sig_recompute_us_per_query']} us per query.\nIndex: {m['index_bytes'] / 1e6:.0f} MB, built in {m['index_build_s']} s. "
+              f"Recompute agrees with the exact index to {m['q1_max_rel_diff_recompute_vs_exact']:.0e}. Python UDF prototype, not a native extension.")
+    save(fig, 'DuckDB_exact_index')
+
 if __name__ == '__main__':
-    for f in [fig_m1_heatmap, fig_m1_dist, fig_m1_trace, fig_m4_cov, fig_m3, fig_m6, fig_m5, fig_m2, fig_m8, fig_m7]:
+    for f in [fig_m1_heatmap, fig_m1_dist, fig_m1_trace, fig_m4_cov, fig_m3, fig_m6, fig_m5, fig_m2, fig_m8, fig_m7, fig_duckdb]:
         try: f()
         except Exception as e: print('FAILED', f.__name__, e)

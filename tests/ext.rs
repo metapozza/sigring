@@ -115,3 +115,28 @@ fn legacy_f64_guard(l1: i128, n: usize, bits: u32) -> bool {
     let l = l1 as f64; let lim = 2f64.powi(bits as i32 - 1);
     let mut p = 1.0f64; for _ in 0..n { p *= l; if p >= lim { return false; } } true
 }
+
+#[test]
+fn fast_goldilocks_reduction_matches_modulo() {
+    let mut s = 1u64;
+    let p = GOLDILOCKS_P as u128;
+    for _ in 0..200_000 {
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let a = Goldilocks((s >> 1) % GOLDILOCKS_P);
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let b = Goldilocks(s % GOLDILOCKS_P);
+        assert_eq!(a.mul(b).0 as u128, (a.0 as u128 * b.0 as u128) % p);
+    }
+    for &(a, b) in &[(GOLDILOCKS_P - 1, GOLDILOCKS_P - 1), (GOLDILOCKS_P - 1, 1), (0xFFFF_FFFF, 0xFFFF_FFFF_0000_0000)] {
+        assert_eq!(Goldilocks(a).mul(Goldilocks(b)).0 as u128, (a as u128 * b as u128) % p);
+    }
+}
+
+
+#[test]
+fn checkpoint_store_is_send_and_sync() {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<CheckpointPrefixStore<i64>>();
+    assert_send_sync::<CheckpointPrefixStore<i128>>();
+    assert_send_sync::<PrefixStore<i128>>();
+}
