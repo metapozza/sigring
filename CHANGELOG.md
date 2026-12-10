@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- New: exact integer-first log-signature (`log_scaled_exact`, `SigRing::log_signature_expanded_exact`) with its own certificate (`SigRing::log_guard_ok`, `log_guard_factor`). The 0.1.2 f64 log (`log_signature_expanded`, unchanged) loses the Lie cancellations once entries exceed 2^53: on a real NASDAQ book (AMZN, LOBSTER sample) its relative error reached 7.5e5 on a (mid, time in µs) path at depth 4; coordinates that must be 0 came out as -2.8e14 on a synthetic path. The new function returns them exactly.
+- New: `CheckpointPrefixStore` keeps a prefix state every `k` increments plus the raw increments; queries equal `PrefixStore` bit for bit. One AMZN day (d=3, N=4, i128): 302 MB dense vs 10.9 MB at k=64 (11.7 µs mean query).
+- New: `Goldilocks` prime-field ring (p = 2^64 - 2^32 + 1); the existing kernel, `PrefixStore` and the exact log run in it unchanged.
+- Changed: `guard_ok` / `interval_guard_ok` are now computed in exact integer arithmetic against `Ring::guard_limit()` (default `2^(BITS-1)`, `(p+1)/2` for a prime field). Results agree with the previous f64 check on all tested inputs; `Ring` gains a provided method, so existing implementations still compile.
+- Tests: `tests/ext.rs` (6 tests).
+
 ## 0.1.2
 - Docs: new "For quant and systematic-trading use" README section (units, guard sizing table, checklist), contact block, absolute links so the crates.io page renders correctly.
 - Examples: `examples/quant_gap.rs` (float vs exact on a stream with clock gaps), `python/examples/quant_ticks.py` (per-window guard, i64 vs i128).
