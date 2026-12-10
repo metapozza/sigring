@@ -12,6 +12,8 @@ Scope: what was checked, what was read in full, and what was only searched. Clai
 | Sliding-window aggregation (SWAG, arXiv 2009.13768) | Two-stacks: amortised O(1), worst-case O(n) flip, 2n aggregates; DABA: worst-case O(1), 2n aggregates; DABA Lite: n+2 aggregates. Need only associativity. | The signature is a monoid, so the two-stack baseline is the fair float comparator and is what the benchmarks use. DABA itself was **not** benchmarked. |
 | pathsig (arXiv 2602.24066) | CUDA-only; states that the Chen inverse for windows is numerically unstable. | Not runnable here (no GPU). |
 | iisignature, esig, RoughPy, signax | Run and compared (see README). | |
+| pySigLib `log_sig` (method 0) and iisignature `logsig('X')`, run on real windows (`bench/realdata/`) | Both compute the log in f64 from a float signature. On BTC perpetual (price, time) windows, level-4 error exceeds 1e-6 in 33-34% of windows (max 16-23% of the level scale); elsewhere 1e-15..1e-3. | Motivates the exact integer-first log on `main`. |
+| Sliding-window two-stack (SWAG) in f64, implemented with the same kernel (`bench/realdata/`) | Accurate, but per-push p99.9 up to 57 µs on real data and memory O(W) aggregates. | The fair accurate-incremental baseline; DABA still not benchmarked. |
 | signature-rs (AGPL-3.0) | A Rust crate exists: batch BCH log-signatures. Matches within 1.6e-15; 100–260 µs/window. | Earlier claim "no Rust signature crate exists" was wrong and is corrected. License is AGPL, so sigring does not derive from it. |
 | sktime 1.2.0 / aeon 1.6.0 | Windowed signature features recompute every window via esig. | Concrete consumers that would benefit from an incremental engine. |
 
