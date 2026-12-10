@@ -34,9 +34,20 @@ forge test --isolate --gas-report --match-contract GasTest       # gas, one tran
 
 Every figure includes the 21,000 intrinsic gas and about 5,000 of test-harness overhead. Storage dominates the cost, so packing into 128-bit lanes is exact under the i128 guard, which certified every window of the real-data study. Packing cuts gas by about a third.
 
+## Manipulation sensitivity (`../realdata/oracle_manipulation.py`, `Oracle_manipulation.png`)
+
+Setup: Binance BTCUSDT trades over 7 days, sampled as the last trade per 12 s block (50,400 blocks). An attacker pushes the price by delta for one block and then lets it return; the result is the median over every window position.
+
+| One-block push | TWAP, 30 min | realised variance (lead-lag accumulator), 30 min | same with clipped increments |
+|---|---|---|---|
+| 0.25% | 0.0017% | +24% | +21% |
+| 1% | 0.0067% | +361% | +27% |
+| 2% | 0.013% | +1,440% | +27% |
+
+Even with clipping, a volatility accumulator is orders of magnitude easier to move than a TWAP. Clipping caps the damage per attack (+27% over 30 minutes, +13% over 1 hour) but does not remove it. Any use as an oracle needs clipping, long windows and multi-block attack analysis. On-chain arithmetic is exact anyway, so sigring's contribution here is the algebra (antipode, guard), not exactness.
+
 ## Not done yet
 
-- No manipulation-resistance study against a plain TWAP.
 - No deployment on a live L2.
 - No bound check on-chain: the L1 guard is checked off-chain by consumers.
 - No audit. Prototype only.

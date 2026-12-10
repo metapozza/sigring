@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0
+- New: `CompactIntervalStore`: 128-bit checkpoints every k increments, 64-bit dense checkpoints (the i64 truncation of the i128 state), varint-coded increments; intervals certified at 64 bits are answered in i64. On 30M real BTC trades (d=2, N=4) it uses 13.7 bytes per event (64/64) or 8.0 (64/256), against 39.5 for `CheckpointPrefixStore<i128>`, with equal or lower median latency at 64/64. Python's `IntervalStore` is backed by it (the `bits` argument is gone; certification is at 128 bits and `interval()` raises on uncertified intervals).
 - Python: `WindowSig` readouts `logsig_expanded_exact`, `logsig_words_exact`, `logsig_brackets_exact` and `log_guard_ok()`; new `IntervalStore` (exact signatures of arbitrary intervals, backed by `CheckpointPrefixStore`, with `interval_guard_ok`). Example: `python/examples/interval_queries.py`.
 - Faster `Goldilocks` multiplication (division-free reduction): 1.6-1.7x faster per tick on real data; tested against `%` on 200,000 random products and edge cases.
 - `CheckpointPrefixStore` no longer holds a `RefCell` scratch, so it is `Send + Sync` (shareable across threads); queries allocate their own scratch.
@@ -8,7 +9,7 @@
 - New: `CheckpointPrefixStore` keeps a prefix state every `k` increments plus the raw increments; queries equal `PrefixStore` bit for bit. One AMZN day (d=3, N=4, i128): 302 MB dense vs 10.9 MB at k=64 (11.7 µs mean query).
 - New: `Goldilocks` prime-field ring (p = 2^64 - 2^32 + 1); the existing kernel, `PrefixStore` and the exact log run in it unchanged.
 - Changed: `guard_ok` / `interval_guard_ok` are now computed in exact integer arithmetic against `Ring::guard_limit()` (default `2^(BITS-1)`, `(p+1)/2` for a prime field). Results agree with the previous f64 check on all tested inputs; `Ring` gains a provided method, so existing implementations still compile.
-- Tests: `tests/ext.rs` (8 tests).
+- Tests: `tests/ext.rs` (9 tests).
 - Benchmarks: `bench/realdata/` (see also `M7_decision_impact.png`: float errors do not change z-scored linear models but do change decisions with per-window or rank features; and `rejected/crt_rings.rs`: a two-prime CRT ring was exact but slower than i128, so it is not shipped) (real-data moat benchmarks on 198.8M events: exactness vs f64 fused, certificate coverage, determinism across compilers/FMA/wasm32, interval queries, log-signature vs pySigLib and iisignature, latency and memory vs recompute and two-stack). Not part of the published crate.
 
 ## 0.1.2

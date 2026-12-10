@@ -9,3 +9,4 @@ bench/realdata/results/m7_*.bin
 bench/evm/lib/
 bench/evm/out/
 bench/evm/cache/
+bench/realdata/results/m7b_*.bin

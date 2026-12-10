@@ -238,6 +238,52 @@ fn cov(name: &str, path: &str, n: usize, w: usize, max: usize) {
     println!("{{\"exp\":\"cov\",\"series\":\"{name}\",\"path\":\"{path}\",\"N\":{n},\"W\":{w},\"windows\":{wins},{}}}", parts.join(","));
 }
 
+// ------------------------------------------------------------------ M7b: features for normalisation / log-signature study
+// row = [k, price level, i128 certified, log certified, L1 of window, exact sig, f64-fused sig, exact log (integer-first), f64 log of f64-fused sig]
+fn m7b(name: &str, path: &str, n: usize, w: usize, max: usize, stride: usize) {
+    let s = load_rows(name, max + 1); let (d, inc, _) = increments(&s, path, max); drop(s); let t = inc.len() / d;
+    let mut e: SigRing<i128> = SigRing::new(d, n); let mut f: SigRing<f64> = SigRing::new(d, n); let z = vec![0i64; d];
+    let dim = level_off(d, n)[n];
+    let mut out = std::io::BufWriter::new(std::fs::File::create(format!("results/m7b_{name}_{path}_N{n}_W{w}.bin")).unwrap());
+    let mut level: i64 = 0; let mut rows = 0u64; let mut lcert = 0u64;
+    for k in 0..t { let x = &inc[k * d..(k + 1) * d]; let o = if k >= w { &inc[(k - w) * d..(k - w + 1) * d] } else { &z[..] };
+        e.ingest(x, o); f.ingest(x, o); level += x[0];
+        if k + 1 >= w && k % stride == 0 {
+            let g = e.guard_ok() as u8 as f64; let lg = e.log_guard_ok(); if lg { lcert += 1; }
+            let ex = e.signature(1.0); let fl = f.signature(1.0);
+            let exl = if lg { e.log_signature_expanded_exact(1.0) } else { e.log_signature_expanded(1.0) };
+            let fll = tensor_log(d, n, &fl);
+            for v in [k as f64, level as f64, g, lg as u8 as f64, e.l1 as f64].iter().chain(ex.iter()).chain(fl.iter()).chain(exl.iter()).chain(fll.iter()) { out.write_all(&v.to_le_bytes()).unwrap(); }
+            rows += 1; } }
+    println!("{{\"exp\":\"m7b\",\"series\":\"{name}\",\"path\":\"{path}\",\"d\":{d},\"N\":{n},\"W\":{w},\"stride\":{stride},\"rows\":{rows},\"dim\":{dim},\"log_certified\":{lcert}}}");
+}
+
+// ------------------------------------------------------------------ M9: compact interval store vs CheckpointPrefixStore
+fn m9(name: &str, path: &str, n: usize, max: usize, nq: usize) {
+    let s = load_rows(name, max + 1); let (d, inc, _) = increments(&s, path, max); drop(s); let t = inc.len() / d;
+    let mut seed = 4242u64; let mut rnd = || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 11) as f64 / (1u64 << 53) as f64 };
+    let qs: Vec<(usize, usize)> = (0..nq).map(|_| { let len = (10f64.powf(1.0 + rnd() * ((t as f64).log10() - 1.0))) as usize; let len = len.clamp(10, t - 1); let i = ((t - len) as f64 * rnd()) as usize; (i, i + len) }).collect();
+    let t0 = Instant::now(); let mut base: CheckpointPrefixStore<i128> = CheckpointPrefixStore::new(d, n, 64); for k in 0..t { base.push(&inc[k * d..(k + 1) * d]); } let b_build = t0.elapsed().as_secs_f64();
+    let mut lat_b: Vec<f64> = vec![]; let mut ref_states = Vec::with_capacity(nq);
+    for &(i, j) in &qs { let q0 = Instant::now(); let r = base.interval_state(i, j); lat_b.push(q0.elapsed().as_nanos() as f64 / 1e3); ref_states.push((r, base.interval_guard_ok(i, j))); }
+    println!("{{\"exp\":\"m9\",\"series\":\"{name}\",\"path\":\"{path}\",\"store\":\"CheckpointPrefixStore<i128> k=64\",\"events\":{t},\"bytes\":{},\"bytes_per_event\":{:.2},\"build_s\":{b_build:.2},\"q_us_p50\":{:.1},\"q_us_p99\":{:.1},\"mismatch\":0}}",
+        base.memory_bytes(), base.memory_bytes() as f64 / t as f64, q(&mut lat_b.clone(), 0.5), q(&mut lat_b, 0.99));
+    drop(base);
+    for &(k64, k128) in &[(64usize, 64usize), (32, 256), (64, 256), (32, 1024), (64, 1024), (64, 4096), (128, 4096), (256, 8192)] {
+        let t0 = Instant::now(); let mut c = CompactIntervalStore::new(d, n, k64, k128); for k in 0..t { c.push(&inc[k * d..(k + 1) * d]); } let build = t0.elapsed().as_secs_f64();
+        let (mut mism, mut n64, mut n128, mut nunc) = (0, 0, 0, 0); let mut lat: Vec<f64> = vec![];
+        for (qi, &(i, j)) in qs.iter().enumerate() {
+            let q0 = Instant::now(); let r = c.interval_state(i, j); lat.push(q0.elapsed().as_nanos() as f64 / 1e3);
+            let (ex, cert) = &ref_states[qi];
+            match r { IntervalState::I64(v) => { n64 += 1; if v.iter().zip(ex.iter()).any(|(a, b)| *a as i128 != *b) { mism += 1; } }
+                      IntervalState::I128(v) => { n128 += 1; if &v != ex { mism += 1; } }
+                      IntervalState::Uncertified => { nunc += 1; if *cert { mism += 1; } } }
+        }
+        println!("{{\"exp\":\"m9\",\"series\":\"{name}\",\"path\":\"{path}\",\"store\":\"Compact k64={k64} k128={k128}\",\"events\":{t},\"bytes\":{},\"bytes_per_event\":{:.2},\"build_s\":{build:.2},\"q_us_p50\":{:.1},\"q_us_p99\":{:.1},\"answered_i64\":{n64},\"answered_i128\":{n128},\"uncertified\":{nunc},\"mismatch\":{mism}}}",
+            c.memory_bytes(), c.memory_bytes() as f64 / t as f64, q(&mut lat.clone(), 0.5), q(&mut lat, 0.99));
+    }
+}
+
 fn main() {
     let a = args(); let p = |i: usize| a[i].clone(); let u = |i: usize| a[i].parse::<usize>().unwrap();
     match a[1].as_str() {
@@ -249,6 +295,8 @@ fn main() {
         "m6" => m6(&p(2), &p(3), u(4), u(5), u(6), u(7)),
         "cov" => cov(&p(2), &p(3), u(4), u(5), u(6)),
         "m7" => m7(&p(2), &p(3), u(4), u(5), u(6), u(7)),
+        "m9" => m9(&p(2), &p(3), u(4), u(5), u(6)),
+        "m7b" => m7b(&p(2), &p(3), u(4), u(5), u(6), u(7)),
         _ => panic!(),
     }
 }
