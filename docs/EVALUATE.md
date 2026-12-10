@@ -24,7 +24,7 @@ The report answers five questions on your data:
 | 4 | Are interval queries [i, j) right? | float prefix + inverse; pySigLib SigStream if installed |
 | 5 | What does it cost per tick? | f64 fused; pySigLib recompute if installed |
 
-It ends with a verdict. If floats are fine on your data and units, it says so.
+It ends with a verdict. If floats are fine on your data and units, it says so. The report is a measurement on your data and machine, not a warranty.
 
 ### Example: gold ticks (Dukascopy 2024, first 1M quotes, N=4, W=64)
 
